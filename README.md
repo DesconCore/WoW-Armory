@@ -1,0 +1,46 @@
+# WoW-Armory
+
+Web armory for World of Warcraft 3.3.5a (Wrath of the Lich King),
+made for AzerothCore servers: character sheets, talents, achievements,
+reputation, guilds, arena teams and ladders, items and search.
+
+> **Status:** this project was last updated in 2019 and is being brought
+> back step by step. The first step makes it run on current PHP
+> (7.4 / 8.x) again; checking the queries against today's AzerothCore
+> database schema comes next. Expect rough edges until then.
+
+## Requirements
+
+1. Apache HTTP Server with `mod_rewrite`
+2. PHP 7.4 or 8.x with the `mysqli` and `xmlwriter` extensions enabled
+   (the old `mysql` extension was removed in PHP 7.0)
+3. MySQL 5.7 / 8.0 or MariaDB
+4. An AzerothCore 3.3.5 server database (`auth`, `characters`, `world`)
+
+## Install
+
+1. Extract `sql/wowarmory.rar` and import the SQL inside it. It creates
+   the `wowarmory` database used by the armory itself.
+2. Rename `includes/classes/configuration.php.default` to
+   `includes/classes/configuration.php` and edit it:
+   - `$ArmoryConfig['mysql']` — connection for the `wowarmory` database
+     and for the auth (`realmd`) database. Keep
+     `$ArmoryConfig['mysql']['DbExtension'] = 'mysqli';` on PHP 7/8.
+   - `$ArmoryConfig['multiRealm'][1]` — your realm: name, server type
+     (`SERVER_TRINITY` for AzerothCore) and the `characters` / `world`
+     database connections.
+3. Make sure the web server can write to the `cache` folder.
+4. For the 3D viewer, see `3DViewer_info.txt`. Note that it is based on
+   Flash, which modern browsers no longer run.
+
+## Notes
+
+- Characters below the configured minimum level (`minlevel`, default
+  10) are not shown in the armory.
+- The old `README` file describes the original MaNGOS/TrinityCore-era
+  install (PHP 5.3, a `patch` folder and `armory.sql`); those files no
+  longer exist in this repository, so follow the steps above instead.
+
+World of Warcraft and Blizzard Entertainment are trademarks or
+registered trademarks of Blizzard Entertainment, Inc. This is a
+fan-made tool for private servers and is not affiliated with Blizzard.

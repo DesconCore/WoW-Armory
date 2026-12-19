@@ -49,8 +49,10 @@ $ArmoryConfig['multiRealm'] = array();
 #            charset: UTF8
 #
 #   DbExtension
-#      The extension PHP uses to connect to MySQL. (MySQL or MySQLi)
-#      Default: mysql
+#      The extension PHP uses to connect to MySQL. (mysqli or mysql)
+#      The old mysql extension was removed in PHP 7.0, so use mysqli
+#      on PHP 7/8. Only use mysql on PHP 5.x.
+#      Default: mysqli
 ##############################################################################################
 
 $ArmoryConfig['mysql']['host_armory']     = 'localhost'; // SQL server IP
@@ -67,7 +69,7 @@ $ArmoryConfig['mysql']['port_realmd']     = 3306;        // SQL server port
 $ArmoryConfig['mysql']['name_realmd']     = '';          // SQL server db(auth Trinitycore, realmd Mangos)
 $ArmoryConfig['mysql']['charset_realmd']  = 'UTF8';      // SQL connection encoding
 
-$ArmoryConfig['mysql']['DbExtension']     = 'mysql';     // SQL server type
+$ArmoryConfig['mysql']['DbExtension']     = 'mysqli';    // SQL server type (mysqli for PHP 7/8)
 
 ##############################################################################################
 # Armory configuration

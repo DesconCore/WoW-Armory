@@ -8,7 +8,13 @@ class mysqliClient extends mainDb
 
     public function Connect($host, $user, $password, $port, $dbName, $charset, $prefix)
     {
-        $this->connectionLink = new mysqli($host, $user, $password, $dbName, $port);
+        // Since PHP 8.1 mysqli throws exceptions on errors by default.
+        // This code checks connect_error / query results itself, so keep
+        // the classic error mode it was written for.
+        mysqli_report(MYSQLI_REPORT_OFF);
+        // @: a failed connection is reported by the die() below,
+        // so PHP does not need to print its own warning first.
+        $this->connectionLink = @new mysqli($host, $user, $password, $dbName, $port);
 
         if ($this->connectionLink->connect_error)
         {
@@ -47,9 +53,8 @@ class mysqliClient extends mainDb
         switch ($queryType)
         {
             case QueryType::SINGLE_CELL:
-                $performed_query->data_seek(0);
                 $row = $performed_query->fetch_row();
-                $result = $row[0];
+                $result = $row ? $row[0] : false;
                 break;
             case QueryType::SINGLE_ROW:
                 $result = $performed_query->fetch_assoc();

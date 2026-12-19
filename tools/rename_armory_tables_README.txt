@@ -5,15 +5,6 @@ If you want to execute all queries automatically, open php file and change $upda
 IMPORTANT: when queries are executed to DB, you need to change $ArmoryConfig['settings']['db_prefix'] to new value!
 Also, in security reasons you should rename, move or remove this file from your web server.
 
-_______________________________________
-
-Данный скрипт переименовывает таблицы в базе Оружейной (только таблицы, приведенные в этом файле!) на новое имя с новым префиксом.
-Откройте http://armory_url/tools/rename_armory_tables.php в браузере, задайте новый префикс и нажимите "Start rename".
-Если вы хотите автоматически выполнить все запросы, откройте php файл и измените значение переменной $update_type на 'query'.
-
-ВАЖНО: после того, как запросы будут выполнены, вам необходимо изменить значение параметра $ArmoryConfig['settings']['db_prefix'] на новый префикс!
-Так же, в плане безопасности, вам следует переименовать/переместить или удалить этот файл с веб сервера после того, как операция будет выполнена.
-
 ==============
 Armory tables:
 ==============

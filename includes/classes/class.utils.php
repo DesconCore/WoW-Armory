@@ -591,7 +591,9 @@ Class Utils {
      * @return   string
      **/
     public static function escape($string) {
-        return !get_magic_quotes_gpc() ? addslashes($string) : $string;
+        // get_magic_quotes_gpc() was removed in PHP 8.0; magic quotes
+        // themselves have been gone since PHP 5.4.
+        return addslashes($string);
     }
 
     /**
