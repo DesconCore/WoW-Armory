@@ -30,7 +30,10 @@ reputation, guilds, arena teams and ladders, items and search.
 > the sheet, enable stat saving in `worldserver.conf`, e.g.
 > `PlayerSave.Stats.MinLevel = 1` and
 > `PlayerSave.Stats.SaveOnlyOnLogout = 1`, so the core writes
-> `character_stats` when a player logs out. Step 4 did the same
+> `character_stats` when a player logs out. Until a character has
+> logged out with that enabled, the sheet shows estimates from the
+> equipped items and `player_levelstats` instead of zeros, with a
+> notice explaining how to get the real values. Step 4 did the same
 > for the character feed and the arena history pages: without a
 > patched core, the feed is built from the achievement dates in
 > `character_achievement` (loot and boss-kill events have no

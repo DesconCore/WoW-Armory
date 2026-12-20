@@ -86,6 +86,16 @@ Class Characters {
     private $lastUpdated;
 
     /**
+     * True when no usable `character_stats` row was found and the
+     * sheet stats are estimates from equipment/level data.
+     */
+    private $statsMissing = false;
+
+    public function IsStatsMissing() {
+        return $this->statsMissing;
+    }
+
+    /**
      * Player model display info
      * @category Characters class
      * @access   private
@@ -628,7 +638,12 @@ Class Characters {
         // Main stats saved by stock AzerothCore on logout.
         $this->db->SkipNextError();
         $stats = $this->db->selectRow("SELECT * FROM `character_stats` WHERE `guid` = %d LIMIT 1", $player_data['guid']);
-        if($stats) {
+        // A row full of zeros (never saved properly) is as useless as
+        // no row at all: fall through to the equipment estimates.
+        $has_stats = $stats && ((int) $stats['maxhealth'] > 0 || (int) $stats['strength'] > 0
+            || (int) $stats['agility'] > 0 || (int) $stats['stamina'] > 0
+            || (int) $stats['intellect'] > 0 || (int) $stats['spirit'] > 0);
+        if($has_stats) {
             $data[UNIT_FIELD_MAXHEALTH] = (int) $stats['maxhealth'];
             $data[UNIT_FIELD_HEALTH] = (int) $stats['maxhealth'];
             if($stats['maxhealth'] > 0) {
@@ -669,9 +684,10 @@ Class Characters {
             $data[PLAYER_FIELD_CRIT_TAKEN_SPELL_RATING] = (int) $stats['resilience'];
         }
         else {
-            Armory::Log()->writeLog('%s : player %d (%s) has no `character_stats` row yet (stats are saved on logout); character sheet will show basic data only.', __METHOD__, $player_data['guid'], $player_data['name']);
+            $this->statsMissing = true;
+            Armory::Log()->writeLog('%s : player %d (%s) has no usable `character_stats` row yet (enable PlayerSave.Stats.* in worldserver.conf and log out once); character sheet stats are estimated from equipment and level data.', __METHOD__, $player_data['guid'], $player_data['name']);
         }
-        $this->ApplyFallbackEquipmentStats($data, $player_data, $stats);
+        $this->ApplyFallbackEquipmentStats($data, $player_data, $has_stats ? $stats : false);
         $this->char_data = $data;
         $this->lastUpdated = time();
         return true;
@@ -731,7 +747,7 @@ Class Characters {
         }
         Armory::$wDB->SkipNextError();
         $items = Armory::$wDB->select(
-            "SELECT `entry`, `InventoryType`, `dmg_min1`, `dmg_max1`, `delay`, `block`{$stat_columns}
+            "SELECT `entry`, `InventoryType`, `dmg_min1`, `dmg_max1`, `delay`, `block`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`{$stat_columns}
              FROM `item_template` WHERE `entry` IN (" . implode(',', $entries) . ")");
         if(!is_array($items) || !$items) {
             return false;
@@ -784,6 +800,11 @@ Class Characters {
         $mana_regen = 0;      // ITEM_MOD_MANA_REGENERATION is per 5 seconds.
         $spell_penetration = 0;
         $block_value = 0;
+        $armor_sum = 0;
+        $resistance_sum = array_fill(0, 6, 0); // holy, fire, nature, frost, shadow, arcane
+        $attack_power_sum = 0;
+        $ranged_attack_power_sum = 0;
+        $spell_power_sum = 0;
         foreach($slot_entry as $slot => $entry) {
             if(!isset($templates[$entry])) {
                 continue;
@@ -812,10 +833,26 @@ Class Characters {
                 elseif($type == ITEM_MOD_BLOCK_VALUE) {
                     $block_value += $value;
                 }
+                elseif($type == ITEM_MOD_ATTACK_POWER) {
+                    $attack_power_sum += $value;
+                }
+                elseif($type == ITEM_MOD_RANGED_ATTACK_POWER) {
+                    $ranged_attack_power_sum += $value;
+                }
+                elseif($type == ITEM_MOD_SPELL_POWER || $type == ITEM_MOD_SPELL_DAMAGE_DONE || $type == ITEM_MOD_SPELL_HEALING_DONE) {
+                    $spell_power_sum += $value;
+                }
             }
             if($slot == INV_OFF_HAND && (int) $item['block'] > 0) {
                 $block_value += (int) $item['block'];
             }
+            $armor_sum += (int) $item['armor'];
+            $resistance_sum[0] += (int) $item['holy_res'];
+            $resistance_sum[1] += (int) $item['fire_res'];
+            $resistance_sum[2] += (int) $item['nature_res'];
+            $resistance_sum[3] += (int) $item['frost_res'];
+            $resistance_sum[4] += (int) $item['shadow_res'];
+            $resistance_sum[5] += (int) $item['arcane_res'];
         }
         for($offset = 0; $offset < MAX_COMBAT_RATING; $offset++) {
             if($ratings[$offset] != 0) {
@@ -862,9 +899,100 @@ Class Characters {
                 $data[$field] = $entry;
             }
         }
+        // Estimates for when `character_stats` is missing (or a field
+        // is zero): base attributes from `player_levelstats` in the
+        // world DB plus the equipment bonuses summed above, armor and
+        // resistances from the equipped items, attack/spell power from
+        // attributes and gear, percentages from ratings. Honest
+        // estimates until the core saves real stats on logout.
+        $level_stats = false;
+        if(empty($data[UNIT_FIELD_STAT0]) || empty($data[UNIT_FIELD_STAT1]) || empty($data[UNIT_FIELD_STAT2])
+            || empty($data[UNIT_FIELD_STAT3]) || empty($data[UNIT_FIELD_STAT4])) {
+            Armory::$wDB->SkipNextError();
+            $level_stats = Armory::$wDB->selectRow(
+                "SELECT `str`, `agi`, `sta`, `inte`, `spi` FROM `player_levelstats`
+                 WHERE `race` = %d AND `class` = %d AND `level` = %d LIMIT 1",
+                $player_data['race'], $player_data['class'], $player_data['level']);
+        }
+        $base_attributes = $level_stats
+            ? array((int) $level_stats['str'], (int) $level_stats['agi'], (int) $level_stats['sta'],
+                    (int) $level_stats['inte'], (int) $level_stats['spi'])
+            : array(0, 0, 0, 0, 0);
+        for($i = 0; $i < 5; $i++) {
+            if(empty($data[UNIT_FIELD_STAT0 + $i])) {
+                $data[UNIT_FIELD_STAT0 + $i] = $base_attributes[$i] + $attributes[$i];
+            }
+        }
+        if(empty($data[UNIT_FIELD_RESISTANCES]) && $armor_sum > 0) {
+            // Armor from gear plus 2 per agility point.
+            $data[UNIT_FIELD_RESISTANCES] = $armor_sum + $data[UNIT_FIELD_STAT1] * ARMOR_PER_AGILITY;
+        }
+        for($i = 0; $i < 6; $i++) {
+            if(empty($data[UNIT_FIELD_RESISTANCES + 1 + $i]) && $resistance_sum[$i] > 0) {
+                $data[UNIT_FIELD_RESISTANCES + 1 + $i] = $resistance_sum[$i];
+            }
+        }
+        if(empty($data[UNIT_FIELD_ATTACK_POWER])) {
+            $ap = max(0, Utils::GetAttackPowerForStat(STAT_STRENGTH, $data[UNIT_FIELD_STAT0], $player_data['class']))
+                + max(0, Utils::GetAttackPowerForStat(STAT_AGILITY, $data[UNIT_FIELD_STAT1], $player_data['class']))
+                + $attack_power_sum;
+            if($ap > 0) {
+                $data[UNIT_FIELD_ATTACK_POWER] = (int) $ap;
+            }
+        }
+        if(empty($data[UNIT_FIELD_RANGED_ATTACK_POWER])) {
+            $rap = max(0, Utils::GetAttackPowerForStat(STAT_AGILITY, $data[UNIT_FIELD_STAT1], $player_data['class']))
+                + $ranged_attack_power_sum + $attack_power_sum;
+            if($rap > 0) {
+                $data[UNIT_FIELD_RANGED_ATTACK_POWER] = (int) $rap;
+            }
+        }
+        if($spell_power_sum > 0) {
+            for($i = 1; $i <= 6; $i++) {
+                if(empty($data[PLAYER_FIELD_MOD_DAMAGE_DONE_POS + $i])) {
+                    $data[PLAYER_FIELD_MOD_DAMAGE_DONE_POS + $i] = $spell_power_sum;
+                }
+            }
+            if(empty($data[PLAYER_FIELD_MOD_HEALING_DONE_POS])) {
+                $data[PLAYER_FIELD_MOD_HEALING_DONE_POS] = $spell_power_sum;
+            }
+        }
+        // Percentages from ratings when the saved ones are missing.
+        $rating = Utils::GetRating((int) $player_data['level']);
+        $pct_from_rating = function($value, $coefficient_id) use ($rating) {
+            return $value > 0 ? $value / Utils::GetRatingCoefficient($rating, $coefficient_id) : 0;
+        };
+        if(empty($data[PLAYER_CRIT_PERCENTAGE])) {
+            $crit = Utils::GetCritChanceFromAgility($rating, $player_data['class'], $data[UNIT_FIELD_STAT1]);
+            $data[PLAYER_CRIT_PERCENTAGE] = $float(max(0, $crit) + $pct_from_rating($ratings[CR_CRIT_MELEE], 9));
+        }
+        if(empty($data[PLAYER_RANGED_CRIT_PERCENTAGE])) {
+            $crit = Utils::GetCritChanceFromAgility($rating, $player_data['class'], $data[UNIT_FIELD_STAT1]);
+            $data[PLAYER_RANGED_CRIT_PERCENTAGE] = $float(max(0, $crit) + $pct_from_rating($ratings[CR_CRIT_RANGED], 10));
+        }
+        if(empty($data[PLAYER_SPELL_CRIT_PERCENTAGE1 + 1])) {
+            $spell_crit = Utils::GetSpellCritChanceFromIntellect($rating, $player_data['class'], $data[UNIT_FIELD_STAT3])
+                + $pct_from_rating($ratings[CR_CRIT_SPELL], 11);
+            for($i = 1; $i <= 6; $i++) {
+                $data[PLAYER_SPELL_CRIT_PERCENTAGE1 + $i] = $float(max(0, $spell_crit));
+            }
+        }
+        if(empty($data[PLAYER_DODGE_PERCENTAGE])) {
+            // Rough estimate: agility crit-style base is not dodge, so
+            // use rating only plus the 5% every character starts with
+            // is wrong for casters; keep it simple and honest: rating.
+            $data[PLAYER_DODGE_PERCENTAGE] = $float($pct_from_rating($ratings[CR_DODGE], 3));
+        }
+        if(empty($data[PLAYER_PARRY_PERCENTAGE])) {
+            $data[PLAYER_PARRY_PERCENTAGE] = $float($pct_from_rating($ratings[CR_PARRY], 4));
+        }
+        if(empty($data[PLAYER_BLOCK_PERCENTAGE])) {
+            $data[PLAYER_BLOCK_PERCENTAGE] = $float($pct_from_rating($ratings[CR_BLOCK], 5));
+        }
+
         // Weapon damage/speed for main hand, off hand and ranged.
-        $attack_power = $stats ? (int) $stats['attackPower'] : 0;
-        $ranged_attack_power = $stats ? (int) $stats['rangedAttackPower'] : 0;
+        $attack_power = (int) $data[UNIT_FIELD_ATTACK_POWER];
+        $ranged_attack_power = (int) $data[UNIT_FIELD_RANGED_ATTACK_POWER];
         $weapons = array(
             INV_MAIN_HAND => array(UNIT_FIELD_MINDAMAGE, UNIT_FIELD_MAXDAMAGE, UNIT_FIELD_BASEATTACKTIME, $attack_power, 1.0),
             INV_OFF_HAND => array(UNIT_FIELD_MINOFFHANDDAMAGE, UNIT_FIELD_MAXOFFHANDDAMAGE, UNIT_FIELD_BASEATTACKTIME + 1, $attack_power, 0.5),
@@ -2001,6 +2129,22 @@ Class Characters {
      * @param    int $type
      * @return   int
      **/
+    /**
+     * Resistance values from the character data fields, in the order
+     * the sheet expects them.
+     * @return array
+     */
+    public function GetCharacterResistances() {
+        return array(
+            'holy'   => (int) $this->GetDataField(UNIT_FIELD_RESISTANCES + 1),
+            'fire'   => (int) $this->GetDataField(UNIT_FIELD_RESISTANCES + 2),
+            'nature' => (int) $this->GetDataField(UNIT_FIELD_RESISTANCES + 3),
+            'frost'  => (int) $this->GetDataField(UNIT_FIELD_RESISTANCES + 4),
+            'shadow' => (int) $this->GetDataField(UNIT_FIELD_RESISTANCES + 5),
+            'arcane' => (int) $this->GetDataField(UNIT_FIELD_RESISTANCES + 6)
+        );
+    }
+
     public function GetCharacterStat($stat_string, $type = false) {
         switch($stat_string) {
             case 'strength':
@@ -2652,6 +2796,10 @@ Class Characters {
         $minModifier = Utils::GetSpellBonusDamage($holySchool, $this->guid, $this->db);
         for ($i = 1; $i < 7; $i++) {
             $bonusDamage[$i] = Utils::GetSpellBonusDamage($i, $this->guid, $this->db);
+            if(!$bonusDamage[$i]) {
+                // No saved spell power: use the equipment estimate.
+                $bonusDamage[$i] = $this->GetDataField(PLAYER_FIELD_MOD_DAMAGE_DONE_POS + $i);
+            }
             $minModifier = min($minModifier, $bonusDamage);
         }
         $tmp_stats['holy']   = round($bonusDamage[1]);

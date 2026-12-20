@@ -273,13 +273,21 @@ $xml->XMLWriter()->endElement(); //baseStats
 /* Resistance stats */
 $xml->XMLWriter()->startElement('resistances');
 $resistance_stats = array('arcane', 'fire', 'frost', 'holy', 'nature', 'shadow');
+$resistance_values = $characters->GetCharacterResistances();
 foreach($resistance_stats as $stat) {
     $xml->XMLWriter()->startElement($stat);
     $xml->XMLWriter()->writeAttribute('petBonus', -1);
-    $xml->XMLWriter()->writeAttribute('value', 0);
+    $xml->XMLWriter()->writeAttribute('value', isset($resistance_values[$stat]) ? $resistance_values[$stat] : 0);
     $xml->XMLWriter()->endElement();
 }
 $xml->XMLWriter()->endElement(); //resistances
+if($characters->IsStatsMissing()) {
+    // No saved stats yet: tell the visitor these are estimates and
+    // how to get the real values, instead of showing silent zeros.
+    $xml->XMLWriter()->startElement('statsNotice');
+    $xml->XMLWriter()->writeAttribute('value', 'Character stats are estimated from equipment because the server has not saved them yet. Enable PlayerSave.Stats.MinLevel = 1 and PlayerSave.Stats.SaveOnlyOnLogout = 1 in worldserver.conf, restart the world server and log out once with this character to show the real values.');
+    $xml->XMLWriter()->endElement(); //statsNotice
+}
 /* Melee stats */
 $xml->XMLWriter()->startElement('melee');
 $melee_stats = array('mainHandDamage', 'offHandDamage', 'mainHandSpeed', 'offHandSpeed', 'power', 'hitRating', 'critChance', 'expertise');

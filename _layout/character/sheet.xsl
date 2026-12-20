@@ -124,6 +124,12 @@
 	</xsl:variable>
 	
 	
+	<xsl:if test="characterTab/statsNotice/@value">
+		<div style="margin:10px 0;padding:10px 14px;background:#3a2f14;border:1px solid #8a6d2f;color:#ffd98a;font-size:13px;line-height:1.5;">
+			<xsl:value-of select="characterTab/statsNotice/@value" />
+		</div>
+	</xsl:if>
+
 	<!-- gear -->
 	<div id="gear-profile" class="detail_active">				
         <div class="gear_display_option">
