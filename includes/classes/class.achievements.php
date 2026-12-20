@@ -134,7 +134,10 @@ Class Achievements {
             Armory::Log()->writeError('%s : player guid not defined', __METHOD__);
             return false;
         }
-        $this->pts = Armory::$aDB->selectCell("SELECT SUM(`points`) FROM `ARMORYDBPREFIX_achievement` WHERE `id` IN (%s)", $this->achievements_id);
+        // No achievements yet is normal: avoid an empty IN () query and its log noise.
+        $this->pts = !empty($this->achievements_id)
+            ? Armory::$aDB->selectCell("SELECT SUM(`points`) FROM `ARMORYDBPREFIX_achievement` WHERE `id` IN (%s)", $this->achievements_id)
+            : 0;
         return $this->pts;
     }
 

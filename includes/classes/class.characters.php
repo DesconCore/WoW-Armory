@@ -1608,7 +1608,7 @@ Class Characters {
         }
         $character_talents = $this->db->select("SELECT * FROM `character_talent` WHERE `guid`=%d", $this->guid);
         if(!$character_talents) {
-            Armory::Log()->writeError('%s : unable to get data from DB for player %d (%s)', __METHOD__, $this->guid, $this->name);
+            // No talents learned yet is normal, not an error: do not log it.
             return false;
         }
         $class_talents = Armory::$aDB->select("SELECT * FROM `ARMORYDBPREFIX_talents` WHERE `TalentTab` IN (%s) ORDER BY `TalentTab`, `Row`, `Col`", $tab_class);
@@ -1693,7 +1693,7 @@ Class Characters {
         $character_talents = $this->db->select("SELECT * FROM `character_talent` WHERE `guid`=%d", $this->guid);
         $talent_data = array(0 => null, 1 => null); // Talent build
         if(!$character_talents) {
-            Armory::Log()->writeError('%s : unable to get data from DB for player %d (%s)', __METHOD__, $this->guid, $this->name);
+            // No talents learned yet is normal, not an error: do not log it.
             return false;
         }
         foreach($character_talents as $_tal) {
@@ -3276,7 +3276,8 @@ Class Characters {
             return false;
         }
         if(!isset($this->m_items[$slot['slotid']])) {
-            Armory::Log()->writeError('%s : slot %d is empty (nothing equipped?)', __METHOD__, $slot['slotid']);
+            // An empty slot is normal (nothing equipped there), not an error:
+            // do not log it, or the debug log fills up on every sheet view.
             return false;
         }
         $item = $this->m_items[$slot['slotid']];
@@ -3717,7 +3718,7 @@ Class Characters {
      **/
     public function GetItemBySlot($slot) {
         if(!isset($this->m_items[$slot])) {
-            Armory::Log()->writeError('%s : slot %d is empty (character: %s, GUID: %d).', __METHOD__, $slot, $this->name, $this->guid);
+            // An empty slot is normal (nothing equipped there), not an error.
             return null;
         }
         elseif(!is_object($this->m_items[$slot])) {
