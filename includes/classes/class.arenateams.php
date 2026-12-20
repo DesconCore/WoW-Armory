@@ -39,7 +39,7 @@ Class Arenateams {
     private $gameid = false;
     private $m_server;
 
-    public function Arenateams() {
+    public function __construct() {
         $this->m_server = Armory::$currentRealmInfo['type'];
     }
 

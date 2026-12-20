@@ -26,14 +26,30 @@ if(!defined('__ARMORY__')) {
     die('Direct access to this file not allowed!');
 }
 
+/**
+ * XMLWriter that tolerates null values, which many armory pages pass for
+ * optional attributes. PHP 8.1+ deprecates passing null to XMLWriter.
+ **/
+Class ArmoryXMLWriter extends XMLWriter {
+    public function writeAttribute(string $name, ?string $value = null): bool {
+        return parent::writeAttribute($name, $value ?? '');
+    }
+    public function writeElement(string $name, ?string $content = null): bool {
+        return parent::writeElement($name, $content ?? '');
+    }
+    public function text(string $content): bool {
+        return parent::text($content ?? '');
+    }
+}
+
 Class XMLHandler {
     private $writer = null;
     private $region = 'cn';
     private $locale = 'zh_cn';
     private $attData = array();
 
-    public function XMLHandler($locale = null, $region = null) {
-        $this->writer = new XMLWriter;
+    public function __construct($locale = null, $region = null) {
+        $this->writer = new ArmoryXMLWriter;
         $this->writer->openMemory();
         if($region) {
             $this->region = $region;
@@ -49,7 +65,8 @@ Class XMLHandler {
             return $this->writer;
         }
         else {
-            $this->writer = new XMLWriter;
+            $this->writer = new ArmoryXMLWriter;
+            $this->writer->openMemory();
             return $this->writer;
         }
     }

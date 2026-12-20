@@ -67,13 +67,14 @@ Class Utils {
             Armory::Log()->writeError('%s : username or password not defined', __METHOD__);
             return false;
         }
-        $info = Armory::$rDB->selectRow("SELECT `id`, `sha_pass_hash` FROM `account` WHERE `username`='%s' LIMIT 1", $this->username);
+        // AzerothCore accounts use SRP6 (salt/verifier), not sha_pass_hash.
+        $info = Armory::$rDB->selectRow("SELECT `id`, `salt`, `verifier` FROM `account` WHERE `username`='%s' LIMIT 1", $this->username);
         if(!$info) {
             Armory::Log()->writeError('%s : unable to get data from DB for account %s', __METHOD__, $this->username);
             return false;
         }
-        elseif(strtoupper($info['sha_pass_hash']) != $this->GenerateShaHash()) {
-            Armory::Log()->writeError('%s : sha_pass_hash and generated SHA1 hash are different (%s and %s), unable to auth user.', __METHOD__, strtoupper($info['sha_pass_hash']), $this->GenerateShaHash());
+        elseif(!self::VerifySrp6Login($this->username, $this->password, $info['salt'], $info['verifier'])) {
+            Armory::Log()->writeError('%s : SRP6 verifier mismatch for account %s, unable to auth user.', __METHOD__, $this->username);
             return false;
         }
         else {
@@ -471,6 +472,106 @@ Class Utils {
             return 60;
         }
         return $count;
+    }
+
+/**
+     * Verifies a login against AzerothCore SRP6 registration data.
+     * v = g ^ SHA1(salt || SHA1(UPPER(username) || ':' || UPPER(password))) mod N,
+     * with the hash read little-endian and v stored as 32 little-endian bytes.
+     * Uses GMP when available; otherwise a small pure-PHP bignum fallback,
+     * so the site login also works on hosts without the GMP extension.
+     * @category Utils class
+     * @access   public
+     * @param    string $username
+     * @param    string $password
+     * @param    string $salt     raw 32 bytes from account.salt
+     * @param    string $verifier raw 32 bytes from account.verifier
+     * @return   bool
+     **/
+    public static function VerifySrp6Login($username, $password, $salt, $verifier) {
+        if(strlen($salt) != 32 || strlen($verifier) != 32) {
+            return false;
+        }
+        $h1 = sha1(strtoupper($username) . ':' . strtoupper($password), true);
+        $h2 = sha1($salt . $h1, true);
+        $nHex = '894B645E89E1535BBDAD5B8B290650530801B18EBFBF5E8FAB3C82872A3E9BB7';
+        if(function_exists('gmp_powm')) {
+            $x = gmp_import(strrev($h2));
+            $v = gmp_powm(7, $x, gmp_init($nHex, 16));
+            $calculated = strrev(str_pad(gmp_export($v), 32, "\0", STR_PAD_LEFT));
+        }
+        else {
+            $calculated = self::Srp6PowMod($h2, hex2bin($nHex));
+        }
+        return hash_equals($verifier, $calculated);
+    }
+
+    /**
+     * Computes 7 ^ $exponentLE mod $modulusBE and returns 32 little-endian
+     * bytes. Pure-PHP fallback for hosts without GMP: numbers are kept as
+     * little-endian byte arrays and multiplied with double-and-add, which
+     * is plenty fast for a 256-bit modulus and a 160-bit exponent.
+     * @category Utils class
+     * @access   private
+     * @param    string $exponentLE raw little-endian exponent bytes
+     * @param    string $modulusBE  raw big-endian modulus bytes
+     * @return   string
+     **/
+    private static function Srp6PowMod($exponentLE, $modulusBE) {
+        $modulus = array_values(unpack('C*', strrev($modulusBE))); // little-endian
+        $modulus[] = 0; // 33rd byte: modulus > 2^255, doubling can overflow 32 bytes
+        $addMod = function($a, $b) use ($modulus) {
+            $sum = array();
+            $carry = 0;
+            for($i = 0; $i < 33; $i++) {
+                $v = $a[$i] + $b[$i] + $carry;
+                $sum[$i] = $v & 0xFF;
+                $carry = $v >> 8;
+            }
+            // Subtract the modulus once if sum >= modulus (sum < 2*modulus here).
+            $ge = true;
+            for($i = 32; $i >= 0; $i--) {
+                if($sum[$i] != $modulus[$i]) {
+                    $ge = $sum[$i] > $modulus[$i];
+                    break;
+                }
+            }
+            if($ge) {
+                $borrow = 0;
+                for($i = 0; $i < 33; $i++) {
+                    $v = $sum[$i] - $modulus[$i] - $borrow;
+                    $sum[$i] = $v & 0xFF;
+                    $borrow = $v < 0 ? 1 : 0;
+                }
+            }
+            return $sum;
+        };
+        $mulMod = function($a, $b) use ($addMod) {
+            $result = array_fill(0, 33, 0);
+            for($i = 32; $i >= 0; $i--) {
+                for($bit = 7; $bit >= 0; $bit--) {
+                    $result = $addMod($result, $result);
+                    if($b[$i] & (1 << $bit)) {
+                        $result = $addMod($result, $a);
+                    }
+                }
+            }
+            return $result;
+        };
+        $exponent = array_values(unpack('C*', $exponentLE)); // little-endian
+        $result = array_fill(0, 33, 0);
+        $result[0] = 1;
+        $base = array_fill(0, 33, 0);
+        $base[0] = 7;
+        for($i = 0; $i < count($exponent); $i++) {
+            for($bit = 0; $bit < 8; $bit++) {
+                if($exponent[$i] & (1 << $bit)) {
+                    $result = $mulMod($result, $base);
+                }
+                $base = $mulMod($base, $base);
+            }
+        }
+        return pack('C*', ...array_slice($result, 0, 32));
     }
 
     /**
@@ -2003,11 +2104,8 @@ Class Utils {
         if(!isset($_SESSION['accountId'])) {
             return false;
         }
-        $gmLevel = Armory::$rDB->selectCell("SELECT `gmlevel` FROM `account` WHERE `id` = %d LIMIT 1", $_SESSION['accountId']);
-        if(!$gmLevel) {
-            // trinity?
-            $gmLevel = Armory::$rDB->selectCell("SELECT `gmlevel` FROM `account_access` WHERE `id` = %d LIMIT 1", $_SESSION['accountId']);
-        }
+        // AzerothCore keeps GM level in account_access, not in account.
+        $gmLevel = Armory::$rDB->selectCell("SELECT `gmlevel` FROM `account_access` WHERE `id` = %d LIMIT 1", $_SESSION['accountId']);
         if($gmLevel >= 1) {
             return true;
         }

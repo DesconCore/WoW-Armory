@@ -5,22 +5,31 @@ made for AzerothCore servers: character sheets, talents, achievements,
 reputation, guilds, arena teams and ladders, items and search.
 
 > **Status:** this project was last updated in 2019 and is being brought
-> back step by step. The first step makes it run on current PHP
-> (7.4 / 8.x) again; checking the queries against today's AzerothCore
-> database schema comes next. Expect rough edges until then.
+> back step by step. Step 1 made it run on current PHP (7.4 / 8.x)
+> again. Step 2 checked the queries against today's AzerothCore
+> database schema and ran the site against a test database: search,
+> guilds, arena teams/ladders, items, talents, achievements and the
+> site login (now SRP6, like AzerothCore accounts) work. The character
+> sheet still needs the `armory_character_stats` table filled by a
+> patched core, which a stock AzerothCore does not provide. Expect
+> rough edges until then.
 
 ## Requirements
 
 1. Apache HTTP Server with `mod_rewrite`
 2. PHP 7.4 or 8.x with the `mysqli` and `xmlwriter` extensions enabled
-   (the old `mysql` extension was removed in PHP 7.0)
+   (the old `mysql` extension was removed in PHP 7.0). The `gmp`
+   extension is optional: it only makes the SRP6 login check faster.
 3. MySQL 5.7 / 8.0 or MariaDB
 4. An AzerothCore 3.3.5 server database (`auth`, `characters`, `world`)
 
 ## Install
 
-1. Extract `sql/wowarmory.rar` and import the SQL inside it. It creates
-   the `wowarmory` database used by the armory itself.
+1. Extract `sql/wowarmory.rar` and import the SQL inside it into a
+   database named `wowarmory` (create/select that database first: the
+   dump has no `USE` statement). Then apply the files in
+   `sql/updates/armory/` in date order, so the database version matches
+   what the site expects.
 2. Rename `includes/classes/configuration.php.default` to
    `includes/classes/configuration.php` and edit it:
    - `$ArmoryConfig['mysql']` — connection for the `wowarmory` database

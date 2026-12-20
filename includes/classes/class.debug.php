@@ -33,7 +33,7 @@ Class ArmoryDebug {
     /**
      * Initializes debugger
      **/
-    public function ArmoryDebug($config, $file = false) {
+    public function __construct($config, $file = false) {
         if($config['useDebug'] == false) {
             return;
         }

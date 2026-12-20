@@ -237,6 +237,27 @@ Class Armory
     }
 
     /**
+     * Returns the locale string used by AzerothCore *_template_locale
+     * tables (deDE, esES, frFR, ruRU, zhCN), or an empty string for
+     * English, which has no locale rows (use the base table instead).
+     * @category Armory class
+     * @access   public
+     * @return   string
+     **/
+    public static function GetDbLocale()
+    {
+        $map = array(
+            'de_de' => 'deDE',
+            'es_es' => 'esES',
+            'fr_fr' => 'frFR',
+            'ru_ru' => 'ruRU',
+            'zh_cn' => 'zhCN',
+        );
+        $locale = self::GetLocale();
+        return isset($map[$locale]) ? $map[$locale] : '';
+    }
+
+    /**
      * Sets locale
      * @category Armory class
      * @access   public

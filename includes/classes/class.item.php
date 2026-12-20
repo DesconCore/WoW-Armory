@@ -51,7 +51,7 @@ Class Item {
      * @param    int $serverType
      * @return   bool
      **/
-    public function Item($serverType) {
+    public function __construct($serverType) {
         if(!in_array($serverType, array(SERVER_MANGOS, SERVER_TRINITY))) {
             Armory::Log()->writeError('%s : fatal error: unknown server type (%d)!', __METHOD__, $serverType);
             return false;

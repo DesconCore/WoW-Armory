@@ -275,7 +275,7 @@ Class Characters {
      **/
     private $load_options = array();
 
-    public function Characters() {
+    public function __construct() {
         // Reset load options
         $this->load_options = array(
             'load_achievements' => true,    // Achievement Manager
@@ -452,8 +452,8 @@ Class Characters {
         if($this->load_options['load_data'] == true) {
             // Character data required for character-sheet.xml page only.
             $char_data = $this->db->selectRow("SELECT `data`, `save_date` FROM `armory_character_stats` WHERE `guid` = %d LIMIT 1", $player_data['guid']);
-            $this->lastUpdated = $char_data['save_date'];
-            $this->char_data = $char_data['data'];
+            $this->lastUpdated = $char_data ? $char_data['save_date'] : null;
+            $this->char_data = $char_data ? $char_data['data'] : null;
             if(!$this->char_data) {
                 Armory::Log()->writeError('%s : player %d (%s) has no data in `armory_character_stats` table (SQL update to Characters DB was not applied? / Character was not saved in game? / Server core was not patched?)', __METHOD__, $player_data['guid'], $player_data['name']);
                 unset($player_data);
@@ -714,7 +714,13 @@ Class Characters {
      * @return   array
      **/
     public function GetPlayerBytes() {
-        return array('face' => $this->face, 'face' => $this->hairStyle, 'hairStyle' =>$this->hairColor, 'hairColor' =>$this->facialStyle, 'facialStyle' =>$this->bankSlots, 'bankSlots' =>$this->restState, 'playerFlags' => $this->playerFlags);
+        // playerBytes/playerBytes2 are update fields, not DB columns:
+        // compose them from the appearance fields loaded from characters.
+        return array(
+            'playerBytes'  => $this->skin | ($this->face << 8) | ($this->hairStyle << 16) | ($this->hairColor << 24),
+            'playerBytes2' => $this->facialStyle,
+            'playerFlags'  => $this->playerFlags
+        );
     }
 
     /**
@@ -1192,13 +1198,18 @@ Class Characters {
                     case SERVER_TRINITY:
                         for($k = 1; $k < 6; $k++) {
                             if($char_talent['spell'] == $class_talent['Rank_' . $k]) {
-                                $talent_build[$char_talent['specMask']] .= $k;
+                                // specMask is a bitmask: 1 = primary spec, 2 = secondary, 3 = both.
+                                for($spec = 0; $spec < 2; $spec++) {
+                                    if($char_talent['specMask'] & (1 << $spec)) {
+                                        $talent_build[$spec] .= $k;
+                                        $talent_points[$spec][$class_talent['TalentTab']] += $k;
+                                    }
+                                }
                                 $current_found = true;
-								$talent_points[$char_talent['specMask']][$class_talent['TalentTab']] += $k;
 								//print("talent_build: ".$talent_build[$char_talent['specMask']].", char_talent: ".$char_talent['specMask'].", class_talent: ".$class_talent['TalentTab'].", k: ".$k.", talent_points: ".$talent_points[$char_talent['specMask']][$class_talent['TalentTab']]."\r\n");
                             }
                         }
-                        $last_spec = $char_talent['specMask'];
+                        $last_spec = ($char_talent['specMask'] & 2) ? 1 : 0;
                         break;
                     default:
                         Armory::Log()->writeError('%s : unknown server type');
@@ -1240,7 +1251,12 @@ Class Characters {
                 $specs_talents[$_tal['spec']][$_tal['talent_id']] = $_tal['current_rank']+1;
             }
             elseif($this->m_server == SERVER_TRINITY) {
-                $specs_talents[$_tal['specMask']][$_tal['spell']] = true;
+                // specMask is a bitmask: 1 = primary spec, 2 = secondary, 3 = both.
+                for($spec = 0; $spec < 2; $spec++) {
+                    if($_tal['specMask'] & (1 << $spec)) {
+                        $specs_talents[$spec][$_tal['spell']] = true;
+                    }
+                }
             }
         }
         if($this->m_server == SERVER_TRINITY) {
@@ -1342,16 +1358,16 @@ Class Characters {
                     else {
                         $current_glyph = Armory::$aDB->selectRow("SELECT `name_en_gb` AS `name`, `description_en_gb` AS `effect`, `type` FROM `ARMORYDBPREFIX_glyphproperties` WHERE `id`=%d", $glyph['glyph']);
                     }
-                    $data[$glyph['spec']][$i] = array(
+                    $data[$glyph['talentGroup']][$i] = array(
                         'effect' => str_replace('"', '&quot;', $current_glyph['effect']),
                         'id'     => $glyph['glyph'],
                         'name'   => str_replace('"', '&quot;', $current_glyph['name'])
                     );
                     if($current_glyph['type'] == 0) {
-                        $data[$glyph['spec']][$i]['type'] = 'major';
+                        $data[$glyph['talentGroup']][$i]['type'] = 'major';
                     }
                     else {
-                        $data[$glyph['spec']][$i]['type'] = 'minor';
+                        $data[$glyph['talentGroup']][$i]['type'] = 'minor';
                     }
                     $i++;
                     break;
@@ -1361,16 +1377,16 @@ Class Characters {
                         if(!$current_glyph) {
                             continue;
                         }
-                        $data[$glyph['spec']][$i] = array(
+                        $data[$glyph['talentGroup']][$i] = array(
                             'effect' => str_replace('"', '&quot;', $current_glyph['effect']),
                             'id'     => $glyph['glyph' . $j],
                             'name'   => str_replace('"', '&quot;', $current_glyph['name'])
                         );
                         if($current_glyph['type'] == 0) {
-                            $data[$glyph['spec']][$i]['type'] = 'major';
+                            $data[$glyph['talentGroup']][$i]['type'] = 'major';
                         }
                         else {
-                            $data[$glyph['spec']][$i]['type'] = 'minor';
+                            $data[$glyph['talentGroup']][$i]['type'] = 'minor';
                         }
                         $i++;
                     }
@@ -2537,7 +2553,7 @@ Class Characters {
             Armory::Log()->writeError('%s : guid not provided', __METHOD__);
             return false;
         }
-        return $this->db->selectRow("SELECT * FROM `character_skill` WHERE `guid`=%d AND `skill`=%d", $guid, $skill);
+        return $this->db->selectRow("SELECT * FROM `character_skills` WHERE `guid`=%d AND `skill`=%d", $guid, $skill);
     }
 
     /**
@@ -2557,16 +2573,15 @@ Class Characters {
         $arenaTeamInfo = array();
         $tmp_info = $this->db->select(
         "SELECT
-        `arena_team_member`.`arenateamid`,
+        `arena_team_member`.`arenaTeamId` AS `arenateamid`,
         `arena_team_member`.`guid`,
-        `arena_team_member`.`personal_rating`,
+        `arena_team_member`.`personalRating` AS `personal_rating`,
         `arena_team`.`name`,
         `arena_team`.`type`,
-        `arena_team_stats`.`rating`,
-        `arena_team_stats`.`rank`
+        `arena_team`.`rating`,
+        `arena_team`.`rank`
         FROM `arena_team_member` AS `arena_team_member`
-        LEFT JOIN `arena_team_stats` AS `arena_team_stats` ON `arena_team_stats`.`arenateamid`=`arena_team_member`.`arenateamid`
-        LEFT JOIN `arena_team` AS `arena_team` ON `arena_team`.`arenateamid`=`arena_team_member`.`arenateamid`
+        LEFT JOIN `arena_team` AS `arena_team` ON `arena_team`.`arenaTeamId`=`arena_team_member`.`arenaTeamId`
         WHERE `arena_team_member`.`guid`=%d", $this->guid);
         if(!$tmp_info) {
             return false;
@@ -2709,11 +2724,11 @@ Class Characters {
                     $achievement_info = $this->GetAchievementMgr()->GetAchievementInfo($send_data);
                     if(!$achievement_info || !isset($achievement_info['title']) || !$achievement_info['title'] || empty($achievement_info['title'])) {
                         // Wrong achievement ID or achievement not found in DB.
-                        continue;
+                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
                     }
                     if(date('d/m/Y', $event_date) != $this->GetAchievementMgr()->GetAchievementDate($event['data'])) {
                         // Wrong achievement date, skip. Related to Vasago's issue.
-                        continue;
+                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
                     }
                     if(!isset($achievement_info['points'])) {
                         $achievement_info['points'] = 0; // Feat of Strength has no points.
@@ -2744,7 +2759,7 @@ Class Characters {
                 case TYPE_ITEM_FEED:
                     $item = Armory::$wDB->selectRow("SELECT `displayid`, `InventoryType`, `name`, `Quality` FROM `item_template` WHERE `entry`=%d LIMIT 1", $event_data);
                     if(!$item) {
-                        continue;
+                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
                     }
                     $item_icon = Armory::$aDB->selectCell("SELECT `icon` FROM `ARMORYDBPREFIX_icons` WHERE `displayid`=%d", $item['displayid']);
                     // Is item equipped?
@@ -2786,17 +2801,17 @@ Class Characters {
                     }
                     $criterias = Armory::$aDB->select("SELECT `referredAchievement` FROM `ARMORYDBPREFIX_achievement_criteria` WHERE `data` = %d", $DifficultyEntry);
                     if(!$criterias || !is_array($criterias)) {
-                        continue;
+                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
                     }
                     foreach($criterias as $crit) {
                         $achievement_ids[] = $crit['referredAchievement'];
                     }
                     if(!$achievement_ids || !is_array($achievement_ids)) {
-                        continue;
+                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
                     }
                     $achievement = Armory::$aDB->selectRow("SELECT `id`, `name_%s` AS `name` FROM `ARMORYDBPREFIX_achievement` WHERE `id` IN (%s) AND `flags`=1 AND `dungeonDifficulty`=%d", Armory::GetLocale(), $achievement_ids, $dungeonDifficulty);
                     if(!$achievement || !is_array($achievement)) {
-                        continue;
+                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
                     }
                     $feed_data[$i]['event'] = array(
                         'type' => 'bosskill',
@@ -2811,7 +2826,7 @@ Class Characters {
                     $feed_data[$i]['tooltip'] = $feed_data[$i]['desc'];
                     break;
                 default:
-                    continue;
+                    continue 2; // skip to next loop item (continue in switch = break in PHP 8)
                     break;
             }
             $i++;
@@ -3073,7 +3088,7 @@ Class Characters {
      * @return   bool
      **/
     public function HasSpell($spell_id) {
-        return (bool) $this->db->selectCell("SELECT 1 FROM `character_spell` WHERE `spell`=%d AND `guid`=%d AND `active`=1 AND `disabled`=0 LIMIT 1", $spell_id, $this->guid);;
+        return (bool) $this->db->selectCell("SELECT 1 FROM `character_spell` WHERE `spell`=%d AND `guid`=%d LIMIT 1", $spell_id, $this->guid);;
     }
 
     /**
@@ -3089,11 +3104,11 @@ Class Characters {
         switch($this->GetServerType()) {
             case SERVER_MANGOS:
                 $sql_data = array(
-                    'activeSpec' => array(
+                    'activeTalentGroup' => array(
                         sprintf('SELECT `current_rank` + 1 FROM `character_talent` WHERE `talent_id`=%d AND `guid`=%%d AND `spec`=%%d', $talent_id),
                         sprintf('SELECT 1 FROM `character_talent` WHERE `talent_id`=%d AND `guid`=%%d AND `spec`=%%d AND `current_rank`=%d', $talent_id, $rank)
                     ),
-                    'spec' => array(
+                    'specMask' => array(
                         sprintf('SELECT `current_rank` + 1 FROM `character_talent` WHERE `talent_id`=%d AND `guid`=%%d', $talent_id),
                         sprintf('SELECT 1 FROM `character_talent` WHERE `talent_id`=%d AND `guid`=%%d AND `current_rank`=%d', $talent_id, $rank)
                     )
@@ -3107,8 +3122,8 @@ Class Characters {
                 }
                 $sql_data = array(
                     'activeTalentGroup' => array(
-                        sprintf('SELECT `spell` FROM `character_talent` WHERE `spell` IN (%s) AND `guid`=%%d AND `specMask`=%%d LIMIT 1', $talent_spells['Rank_1'] . ', ' . $talent_spells['Rank_2'] . ', ' . $talent_spells['Rank_3'] . ', ' . $talent_spells['Rank_4'] . ', ' . $talent_spells['Rank_5']),
-                        sprintf('SELECT 1 FROM `character_talent` WHERE `spell`=%d AND `guid`=%%d AND `specMask`=%%d', $rank == -1 ? $talent_spells['Rank_1'] : $talent_spells['Rank_' . ($rank + 1)])
+                        sprintf('SELECT `spell` FROM `character_talent` WHERE `spell` IN (%s) AND `guid`=%%d AND (`specMask` & (1 << %%d)) != 0 LIMIT 1', $talent_spells['Rank_1'] . ', ' . $talent_spells['Rank_2'] . ', ' . $talent_spells['Rank_3'] . ', ' . $talent_spells['Rank_4'] . ', ' . $talent_spells['Rank_5']),
+                        sprintf('SELECT 1 FROM `character_talent` WHERE `spell`=%d AND `guid`=%%d AND (`specMask` & (1 << %%d)) != 0', $rank == -1 ? $talent_spells['Rank_1'] : $talent_spells['Rank_' . ($rank + 1)])
                     ),
                     'specMask' => array(
                         sprintf('SELECT `spell` FROM `character_talent` WHERE `spell` IN (%s) AND `guid`=%%d LIMIT 1', $talent_spells['Rank_1'] . ', ' . $talent_spells['Rank_2'] . ', ' . $talent_spells['Rank_3'] . ', ' . $talent_spells['Rank_4'] . ', ' . $talent_spells['Rank_5']),
@@ -3122,7 +3137,7 @@ Class Characters {
                 break;
         }
 
-        if($activeTalentGroup) {
+        if($active_spec) {
             if($rank == -1) {
                 $has = $this->db->selectCell($sql_data['activeTalentGroup'][0], $this->guid, $this->activeTalentGroup);
             }

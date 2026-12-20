@@ -69,7 +69,7 @@ Class Items {
             $itemName = Armory::$wDB->selectCell("SELECT `name` FROM `item_template` WHERE `entry`=%d LIMIT 1", $itemID);
         }
         else {
-            $itemName = Armory::$wDB->selectCell("SELECT `name_loc%d` FROM `locales_item` WHERE `entry`=%d LIMIT 1", Armory::GetLoc(), $itemID);
+            $itemName = Armory::$wDB->selectCell("SELECT `Name` FROM `item_template_locale` WHERE `ID`=%d AND `locale`='%s' LIMIT 1", $itemID, Armory::GetDbLocale());
             if(!$itemName) {
                 $itemName = Armory::$wDB->selectCell("SELECT `name` FROM `item_template` WHERE `entry`=%d LIMIT 1", $itemID);
             }
@@ -108,7 +108,7 @@ Class Items {
             $itemDescription = Armory::$wDB->selectCell("SELECT `description` FROM `item_template` WHERE `entry`=%d LIMIT 1", $itemID);
         }
         else {
-            $itemDescription = Armory::$wDB->selectCell("SELECT `description_loc%d` FROM `locales_item` WHERE `entry`=%d LIMIT 1", Armory::GetLoc(), $itemID);
+            $itemDescription = Armory::$wDB->selectCell("SELECT `Description` FROM `item_template_locale` WHERE `ID`=%d AND `locale`='%s' LIMIT 1", $itemID, Armory::GetDbLocale());
             if(!$itemDescription) {
                 $itemDescription = Armory::$wDB->selectCell("SELECT `description` FROM `item_template` WHERE `entry`=%d LIMIT 1", $itemID);
             }
@@ -323,8 +323,8 @@ Class Items {
                         $lootTable[$i]['name'] = $npc_data['name'];
                         $lootTable[$i]['id'] = $npc_data['id'];
                         $areaData = self::GetImprovedItemSource($item, $cItem['entry'], true);
-                        $lootTable[$i]['area'] = $areaData['areaName'];
-                        $lootTable[$i]['areaUrl'] = $areaData['areaUrl'];
+                        $lootTable[$i]['area'] = $areaData ? $areaData['areaName'] : null;
+                        $lootTable[$i]['areaUrl'] = $areaData ? $areaData['areaUrl'] : null;
                     }
                     else {
                         if(Armory::GetLocale() != 'en_gb' || Armory::GetLocale() != 'en_us') {
@@ -1294,13 +1294,8 @@ Class Items {
      **/
     public function GetItemData($itemID) {
         $itemData = array();
-        Armory::$wDB->SkipNextError();
-        $itemData = Armory::$wDB->selectRow("SELECT `name`, `Quality`, `ItemLevel`, `displayid`, `SellPrice`, `BuyPrice`, `Flags2`, `RequiredDisenchantSkill` FROM `item_template` WHERE `entry`=%d LIMIT 1", $itemID);
-        if(!$itemData) {
-            $itemData = Armory::$wDB->selectRow("SELECT `name`, `Quality`, `ItemLevel`, `displayid`, `SellPrice`, `BuyPrice`, `FlagsExtra`, `RequiredDisenchantSkill` FROM `item_template` WHERE `entry`=%d LIMIT 1", $itemID);
-            $itemData['Flags2'] = $itemData['FlagsExtra']; // For compatibility
-            unset($itemData['FlagsExtra']);
-        }
+        // AzerothCore calls the column FlagsExtra; keep the Flags2 alias for callers.
+        $itemData = Armory::$wDB->selectRow("SELECT `name`, `Quality`, `ItemLevel`, `displayid`, `SellPrice`, `BuyPrice`, `FlagsExtra` AS `Flags2`, `RequiredDisenchantSkill` FROM `item_template` WHERE `entry`=%d LIMIT 1", $itemID);
         return $itemData;
     }
 
@@ -1445,7 +1440,7 @@ Class Items {
      **/
     public function GetRandomPropertiesPoints($itemLevel, $type, $quality, $itemId = 0) {
         if($itemLevel == 0 && $type == 0 && $quality == 0 && $itemId > 0) {
-            $data = Armory::$wDB->selectRow("SELECT `ItemLevel`, `type`, `Quality` FROM `item_template` WHERE `entry`=%d", $itemId);
+            $data = Armory::$wDB->selectRow("SELECT `ItemLevel`, `InventoryType` AS `type`, `Quality` FROM `item_template` WHERE `entry`=%d", $itemId);
             $itemLevel = $data['ItemLevel'];
             $type = $data['type'];
             $quality = $data['Quality'];

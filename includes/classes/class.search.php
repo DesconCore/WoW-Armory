@@ -64,7 +64,7 @@ Class SearchMgr {
                     $count_items = Armory::$wDB->selectCell("SELECT COUNT(`entry`) FROM `item_template` WHERE `name` LIKE '%s'", '%'.$this->searchQuery.'%');
                 }
                 else {
-                    $count_items = Armory::$wDB->selectCell("SELECT COUNT(`entry`) FROM `item_template` WHERE `name` LIKE '%s' OR `entry` IN (SELECT `entry` FROM `locales_item` WHERE `name_loc%d` LIKE '%s')", '%'.$this->searchQuery.'%', Armory::GetLoc(), '%'.$this->searchQuery.'%');
+                    $count_items = Armory::$wDB->selectCell("SELECT COUNT(`entry`) FROM `item_template` WHERE `name` LIKE '%s' OR `entry` IN (SELECT `ID` FROM `item_template_locale` WHERE `locale`='%s' AND `Name` LIKE '%s')", '%'.$this->searchQuery.'%', Armory::GetDbLocale(), '%'.$this->searchQuery.'%');
                 }
             }
             if($count_items > 200) {
@@ -83,7 +83,7 @@ Class SearchMgr {
                 $items = Armory::$wDB->select("SELECT `entry` AS `id`, `name`, `ItemLevel`, `Quality` AS `rarity`, `displayid`, `bonding`, `flags`, `duration` FROM `item_template` WHERE `name` LIKE '%s' ORDER BY `ItemLevel` DESC LIMIT 200", '%'.$this->searchQuery.'%');
             }
             else {
-                $items = Armory::$wDB->select("SELECT `entry` AS `id`, `name`, `ItemLevel`, `Quality` AS `rarity`, `displayid`, `bonding`, `flags`, `duration` FROM `item_template` WHERE `name` LIKE '%s' OR `entry` IN (SELECT `entry` FROM `locales_item` WHERE `name_loc%d` LIKE '%s') ORDER BY `ItemLevel` DESC LIMIT 200", '%'.$this->searchQuery.'%', Armory::GetLoc(), '%'.$this->searchQuery.'%');
+                $items = Armory::$wDB->select("SELECT `entry` AS `id`, `name`, `ItemLevel`, `Quality` AS `rarity`, `displayid`, `bonding`, `flags`, `duration` FROM `item_template` WHERE `name` LIKE '%s' OR `entry` IN (SELECT `ID` FROM `item_template_locale` WHERE `locale`='%s' AND `Name` LIKE '%s') ORDER BY `ItemLevel` DESC LIMIT 200", '%'.$this->searchQuery.'%', Armory::GetDbLocale(), '%'.$this->searchQuery.'%');
             }
         }
         if(!$items) {
@@ -109,7 +109,7 @@ Class SearchMgr {
             $tmp_names_holder = Armory::$wDB->select("SELECT `entry`, `name` AS `name` FROM `item_template` WHERE `entry` IN (%s)", $names_to_add);
         }
         else {
-            $tmp_names_holder = Armory::$wDB->select("SELECT `entry`, `name_loc%d` AS `name` FROM `locales_item` WHERE `entry` IN (%s)", Armory::GetLoc(), $names_to_add);
+            $tmp_names_holder = Armory::$wDB->select("SELECT `ID` AS `entry`, `Name` AS `name` FROM `item_template_locale` WHERE `locale`='%s' AND `ID` IN (%s)", Armory::GetDbLocale(), $names_to_add);
         }
         foreach($tmp_names_holder as $name) {
             if($name['name'] == null) {
@@ -185,7 +185,7 @@ Class SearchMgr {
                 $_item_ids = Armory::$wDB->select("SELECT `entry` FROM `item_template` WHERE `name` LIKE '%s'", '%'.$this->searchQuery.'%');
             }
             else {
-                $_item_ids = Armory::$wDB->select("SELECT `entry` FROM `item_template` WHERE `name` LIKE '%s' OR `entry` IN (SELECT `entry` FROM `locales_item` WHERE `name_loc%d` LIKE '%s')", '%'.$this->searchQuery.'%', Armory::GetLoc(), '%%'.$this->searchQuery.'%%');
+                $_item_ids = Armory::$wDB->select("SELECT `entry` FROM `item_template` WHERE `name` LIKE '%s' OR `entry` IN (SELECT `ID` FROM `item_template_locale` WHERE `locale`='%s' AND `Name` LIKE '%s')", '%'.$this->searchQuery.'%', Armory::GetDbLocale(), '%%'.$this->searchQuery.'%%');
             }
             if(is_array($_item_ids)) {
                 $tmp_count_ids = count($_item_ids);
@@ -442,7 +442,7 @@ Class SearchMgr {
             $tmp_names_holder = Armory::$wDB->select("SELECT `entry`, `name` AS `name` FROM `item_template` WHERE `entry` IN (%s)", $names_to_add);
         }
         else {
-            $tmp_names_holder = Armory::$wDB->select("SELECT `entry`, `name_loc%d` AS `name` FROM `locales_item` WHERE `entry` IN (%s)", Armory::GetLoc(), $names_to_add);
+            $tmp_names_holder = Armory::$wDB->select("SELECT `ID` AS `entry`, `Name` AS `name` FROM `item_template_locale` WHERE `locale`='%s' AND `ID` IN (%s)", Armory::GetDbLocale(), $names_to_add);
         }
         foreach($tmp_names_holder as $name) {
             if($name['name'] == null) {
@@ -787,12 +787,8 @@ Class SearchMgr {
         if($level < Armory::$armoryconfig['minlevel']) {
             return false;
         }
-        $gmLevel = 0;
-        Armory::$rDB->SkipNextError();
-        $gmLevel = Armory::$rDB->selectCell("SELECT `gmlevel` FROM `account` WHERE `id`=%d LIMIT 1", $account_id);
-        if(!$gmLevel) {
-            $gmLevel = Armory::$rDB->selectCell("SELECT `gmlevel` FROM `account_access` WHERE `id`=%d AND `RealmID` IN (-1, %d) LIMIT 1", $account_id, Armory::$currentRealmInfo['id']);
-        }
+        // AzerothCore keeps GM level in account_access, not in account.
+        $gmLevel = Armory::$rDB->selectCell("SELECT `gmlevel` FROM `account_access` WHERE `id`=%d AND `RealmID` IN (-1, %d) LIMIT 1", $account_id, Armory::$currentRealmInfo['id']);
         if($gmLevel <= Armory::$armoryconfig['minGmLevelToShow']) {
             return true;
         }
@@ -972,7 +968,7 @@ Class SearchMgr {
                     $advOptOper = (isset($query_string[$i+1])) ? $query_string[$i+1] : false;
                     $advOptValue = (isset($query_string[$i+2])) ? $query_string[$i+2] : false;
                     if($advOptOper === false || $advOptValue === false) {
-                        continue;
+                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
                     }
                     $advOptOper = explode('=', $advOptOper);
                     $advOptValue = explode('=', $advOptValue);

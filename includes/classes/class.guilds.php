@@ -268,7 +268,7 @@ Class Guilds {
       * @return   array
       **/
      public function BuildStatsList() {
-        return Armory::$cDB->select("SELECT `race`, `class`, `level`, `gender` FROM `characters` uid` IN (SELECT `guid` FROM `guild_member` WHERE `guildid`=%d) AND `level`>=%d", $this->guildId, Armory::$armoryconfig['minlevel']);
+        return Armory::$cDB->select("SELECT `race`, `class`, `level`, `gender` FROM `characters` WHERE `guid` IN (SELECT `guid` FROM `guild_member` WHERE `guildid`=%d) AND `level`>=%d", $this->guildId, Armory::$armoryconfig['minlevel']);
      }
 
      /**

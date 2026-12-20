@@ -111,7 +111,7 @@ Class Mangos {
                     $info = Armory::$wDB->selectCell("SELECT `LogTitle` FROM `quest_template` WHERE `ID`=%d", $quest);
                 }
                 else {
-                    $info = Armory::$wDB->selectCell("SELECT `Title_loc%d` FROM `locales_quest` WHERE `id`=%d", Armory::GetLoc(), $quest);
+                    $info = Armory::$wDB->selectCell("SELECT `Title` FROM `quest_template_locale` WHERE `ID`=%d AND `locale`='%s'", $quest, Armory::GetDbLocale());
                     if(!$info) {
                         $info = Armory::$wDB->selectCell("SELECT `LogTitle` FROM `quest_template` WHERE `ID`=%d", $quest);
                     }
@@ -179,7 +179,7 @@ Class Mangos {
                     $info = Armory::$wDB->selectCell("SELECT `name` FROM `gameobject_template` WHERE `entry`=%d", $entry);
                 }
                 else {
-                    $info = Armory::$wDB->selectCell("SELECT `name` FROM `gameobject_template_locale` WHERE `entry`=%d", Armory::GetLoc(), $entry);
+                    $info = Armory::$wDB->selectCell("SELECT `name` FROM `gameobject_template_locale` WHERE `entry`=%d AND `locale`='%s'", $entry, Armory::GetDbLocale());
                     if(!$info) {
                         $info = Armory::$wDB->selectCell("SELECT `name` FROM `gameobject_template` WHERE `entry`=%d", $entry);
                     }
@@ -234,9 +234,9 @@ Class Mangos {
             $name = Armory::$wDB->selectCell("SELECT `name` FROM `creature_template` WHERE `entry`=%d LIMIT 1", $creature_id);
         }
         else {
-            $name = Armory::$wDB->selectCell("SELECT `name` FROM `creature_template_locale` WHERE `entry` = %d LIMIT 1", Armory::GetLoc(), $creature_id);
+            $name = Armory::$wDB->selectCell("SELECT `name` FROM `creature_template_locale` WHERE `entry` = %d AND `locale`='%s' LIMIT 1", $creature_id, Armory::GetDbLocale());
             if(!$name) {
-                $name = Armory::$wDB->selectCell("SELECT `name` FROM `creature_template_locale` WHERE `entry` = %d LIMIT 1", Armory::GetLoc(), $npc);
+                $name = Armory::$wDB->selectCell("SELECT `name` FROM `creature_template_locale` WHERE `entry` = %d AND `locale`='%s' LIMIT 1", $npc, Armory::GetDbLocale());
                 if(!$name) {
                     $name = Armory::$wDB->selectCell("SELECT `name` FROM `creature_template` WHERE `entry`=%d LIMIT 1", $npc);
                 }
@@ -328,7 +328,7 @@ Class Mangos {
                     return Armory::$wDB->selectCell("SELECT `subname` FROM `creature_template` WHERE `entry`=%d LIMIT 1", $npc);
                 }
                 else {
-                    $info = Armory::$wDB->selectCell("SELECT `title` FROM `creature_template_locale` WHERE `entry`=%d LIMIT 1", Armory::GetLoc(), $npc);
+                    $info = Armory::$wDB->selectCell("SELECT `Title` FROM `creature_template_locale` WHERE `entry`=%d AND `locale`='%s' LIMIT 1", $npc, Armory::GetDbLocale());
                     if(!$info) {
                         $killCredit = Armory::$wDB->selectRow("SELECT `KillCredit1`, `KillCredit2` FROM `creature_template` WHERE `entry`=%d", $npc);
                         $kc_entry = false;
@@ -339,10 +339,10 @@ Class Mangos {
                             $kc_entry = $killCredit['KillCredit2'];
                         }
                         if($kc_entry) {
-                            $info = Armory::$wDB->selectCell("SELECT `title` FROM `creature_template_locale` WHERE `entry`=%d LIMIT 1", Armory::GetLoc(), $kc_entry);
+                            $info = Armory::$wDB->selectCell("SELECT `Title` FROM `creature_template_locale` WHERE `entry`=%d AND `locale`='%s' LIMIT 1", $kc_entry, Armory::GetDbLocale());
                         }
                         if(!$info) {
-                            $info = Armory::$wDB->selectCell("SELECT `title` FROM `creature_template_locale` WHERE `entry`=%d LIMIT 1", Armory::GetLoc(), $npc);
+                            $info = Armory::$wDB->selectCell("SELECT `Title` FROM `creature_template_locale` WHERE `entry`=%d AND `locale`='%s' LIMIT 1", $npc, Armory::GetDbLocale());
                         }
                     }
                 }
