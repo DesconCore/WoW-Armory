@@ -103,7 +103,7 @@ Class Guilds {
         }
         $this->guildName       = $guild_data['name'];
         $this->guildleaderguid = $guild_data['leaderguid'];
-        $this->guildBankMoney  = $guild_data['BankMoney'];
+        $this->guildBankMoney  = isset($guild_data['BankMoney']) ? (int) $guild_data['BankMoney'] : 0;
         $this->bgcolor         = $guild_data['BackgroundColor'];
         $this->emblemcolor     = $guild_data['EmblemColor'];
         $this->emblemstyle     = $guild_data['EmblemStyle'];
@@ -311,11 +311,8 @@ Class Guilds {
       * @return   int
       **/
      public function GetGuildBankMoney() {
-        if(!$this->guildBankMoney) {
-            Armory::Log()->writeError('%s : guildBankMoney not defined', __METHOD__);
-            return false;
-        }
-        return $this->guildBankMoney;
+        // An empty guild bank (0 money) is a normal state, not an error.
+        return (int) $this->guildBankMoney;
      }
 
      /**
