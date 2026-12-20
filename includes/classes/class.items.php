@@ -2342,9 +2342,9 @@ Class Items {
                 $xml->XMLWriter()->text(self::GetItemDescription($itemID));
             }
             $xml->XMLWriter()->endElement(); //desc
-            if(!$parent) {
+            if(!$parent && is_array($spell_tmp)) {
                 for($k = 1; $k < 4; $k++) {
-                    if($spell_tmp['EffectItemType_' . $k] > 0 && self::IsItemExists($spell_tmp['EffectItemType_' . $k])) {
+                    if(!empty($spell_tmp['EffectItemType_' . $k]) && self::IsItemExists($spell_tmp['EffectItemType_' . $k])) {
                         $xml->XMLWriter()->startElement('itemTooltip');
                         self::ItemTooltip($spell_tmp['EffectItemType_' . $k], $xml, $characters, true);
                         $xml->XMLWriter()->endElement(); //itemTooltip

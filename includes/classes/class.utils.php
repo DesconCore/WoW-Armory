@@ -725,9 +725,8 @@ Class Utils {
      * @return   array
      **/
     public function GetMaxArray($arr) {
-        if(!is_array($arr)) {
-            Armory::Log()->writeError('%s : arr must be in array', __METHOD__);
-            return false;
+        if(!is_array($arr) || count($arr) == 0) {
+            return 0;
         }
         $keys = array_keys($arr);
         $cnt = count($arr);

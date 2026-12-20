@@ -115,12 +115,13 @@ $talent_info = array();
 $current_tree = array();
 $glyphs = $characters->GetCharacterGlyphs();
 for($i = 0; $i < 2; $i++) {
-    $current_tree[$i] = $utils->GetMaxArray($talent_points['points'][$i]);
+    $points_i = (isset($talent_points['points'][$i]) && is_array($talent_points['points'][$i])) ? $talent_points['points'][$i] : array();
+    $current_tree[$i] = $utils->GetMaxArray($points_i);
     $talent_info[$i] = array(
-        'treeOne'   => $talent_points['points'][$i][$characters->GetTalentTab(0)],
-        'treeThree' => $talent_points['points'][$i][$characters->GetTalentTab(2)],
-        'treeTwo'   => $talent_points['points'][$i][$characters->GetTalentTab(1)],
-        'value'     => $talent_build[$i]
+        'treeOne'   => (isset($points_i[$characters->GetTalentTab(0)]) ? $points_i[$characters->GetTalentTab(0)] : 0),
+        'treeThree' => (isset($points_i[$characters->GetTalentTab(2)]) ? $points_i[$characters->GetTalentTab(2)] : 0),
+        'treeTwo'   => (isset($points_i[$characters->GetTalentTab(1)]) ? $points_i[$characters->GetTalentTab(1)] : 0),
+        'value'     => isset($talent_build[$i]) ? $talent_build[$i] : ''
     );
 }
 $xml->XMLWriter()->startElement('talents');
