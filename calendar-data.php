@@ -132,6 +132,9 @@ function GameEventIcon($description) {
         'pilgrims bounty' => 'Achievement_WorldEvent_Thanksgiving.jpg',
         'darkmoon' => 'INV_Misc_Ticket_Darkmoon_01.jpg',
         'day of the dead' => 'INV_Misc_BreadoftheDead.jpg',
+        'harvest festival' => 'INV_Holiday_Thanksgiving_Cornucopia.jpg',
+        "pirates' day" => 'INV_Misc_Map_01.jpg',
+        'pirates day' => 'INV_Misc_Map_01.jpg',
     );
     $description = strtolower((string) $description);
     foreach($icons as $needle => $icon) {
