@@ -1147,7 +1147,16 @@ Class Utils {
             else {
                 if(file_exists($cache_path)) {
                     $cache_contents = @file_get_contents($cache_path);
+                    if($cache_contents != null && strpos($cache_contents, 'xml-stylesheet') !== false) {
+                        // Cache written before server-side XSLT rendering:
+                        // raw XML no longer displays in current browsers.
+                        self::DeleteCache($file_id, $file_dir);
+                        return false;
+                    }
                     if($cache_contents != null) {
+                        if(!headers_sent() && preg_match('/^\s*(<!DOCTYPE html|<html)/i', $cache_contents)) {
+                            header('Content-Type: text/html; charset=UTF-8');
+                        }
                         return $cache_contents;
                     }
                     else {
@@ -1219,7 +1228,9 @@ Class Utils {
      * @return   string
      **/
     public function GenerateCacheData($nameOrItemID, $charGuid, $page = null) {
-        return sprintf('%d:%d:%s:%d:%s:%s', time(), $nameOrItemID, $charGuid, $page, Armory::GetLocale());
+        // Fields read back by GetCache(): timestamp, revision, name,
+        // guid, locale, page.
+        return sprintf('%d:%d:%s:%d:%s:%s', time(), 0, $nameOrItemID, $charGuid, Armory::GetLocale(), $page);
     }
 
     /**
@@ -1923,7 +1934,7 @@ Class Utils {
      * @param    int $invType
      * @return   string
      **/
-    public function GetItemSlotTextByInvType($invType) {
+    public static function GetItemSlotTextByInvType($invType) {
         $slots_info = array (
         	1  => 'head',
             2  => 'neck',

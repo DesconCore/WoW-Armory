@@ -47,6 +47,8 @@ Class XMLHandler {
     private $region = 'cn';
     private $locale = 'zh_cn';
     private $attData = array();
+    private $xsltPath = null;
+    private static $documentCache = array();
 
     public function __construct($locale = null, $region = null) {
         $this->writer = new ArmoryXMLWriter;
@@ -84,12 +86,10 @@ Class XMLHandler {
      * Return: bool
      **/
     public function LoadXSLT($xslt_link, $path = false) {
-        if($path == false) {
-            $this->writer->writePI('xml-stylesheet', sprintf('type="text/xsl" href="_layout/%s"', $xslt_link));
-        }
-        else {
-            $this->writer->writePI('xml-stylesheet', sprintf('type="text/xsl" href="%s"', $xslt_link));
-        }
+        // Remember the stylesheet so StopXML() can transform on the
+        // server: current browsers (Chrome) no longer apply XSLT.
+        $this->xsltPath = ($path == false) ? '_layout/' . $xslt_link : $xslt_link;
+        $this->writer->writePI('xml-stylesheet', sprintf('type="text/xsl" href="%s"', $this->xsltPath));
     }
 
     /**
@@ -109,7 +109,152 @@ Class XMLHandler {
         $this->writer->endDocument();
         $xml_output = $this->writer->outputMemory(true);
         $this->writer->flush();
-        return $xml_output;
+        if($this->xsltPath === null || isset($_GET['armory_raw'])) {
+            // Data endpoints (Atom feed, login status, ...) stay XML.
+            // armory_raw is used by our own document() sub-requests.
+            return $xml_output;
+        }
+        return $this->TransformToHtml($xml_output);
+    }
+
+    /**
+     * Apply the page stylesheet on the server and return HTML.
+     * Browsers used to do this from the xml-stylesheet instruction,
+     * but current Chrome removed XSLT support, so the raw XML would
+     * be shown instead of the page.
+     **/
+    private function TransformToHtml($xml_output) {
+        if(!class_exists('XSLTProcessor')) {
+            if(!headers_sent()) {
+                header('Content-Type: text/html; charset=UTF-8');
+            }
+            return '<!DOCTYPE html><html><head><meta charset="UTF-8">'
+                . '<title>WoW-Armory: PHP xsl extension missing</title></head><body>'
+                . '<h1>PHP xsl extension is not enabled</h1>'
+                . '<p>This armory renders its pages on the server and needs the '
+                . 'PHP <b>xsl</b> extension. Enable <code>extension=xsl</code> '
+                . '(on Windows: <code>extension=php_xsl.dll</code>) in your '
+                . '<code>php.ini</code>, restart the web server and reload this page.</p>'
+                . '</body></html>';
+        }
+        $root = dirname(dirname(__DIR__));
+        $xsl_file = $root . '/' . str_replace('\\', '/', $this->xsltPath);
+        $xml_doc = new DOMDocument();
+        $xsl_doc = new DOMDocument();
+        if(!@$xml_doc->loadXML($xml_output) || !@$xsl_doc->load($xsl_file)) {
+            error_log('WoW-Armory: could not load XML or stylesheet ' . $this->xsltPath);
+            return $xml_output;
+        }
+        $processor = new XSLTProcessor();
+        $html = null;
+        if(@$processor->importStylesheet($xsl_doc)) {
+            // Stylesheets pull in extra documents with document(): real
+            // files (strings, menus) and dynamic endpoints (login
+            // status, character select, tooltips). Resolve both in the
+            // loader. It is only set now, after the import, because it
+            // would also intercept xsl:include and lose their base path.
+            libxml_set_external_entity_loader(function($public_id, $system_id, $context) {
+                return XMLHandler::LoadExternalDocument($public_id, $system_id, $context);
+            });
+            // Release the session lock so document() sub-requests
+            // carrying the same session cookie do not wait for us.
+            if(session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            $html = @$processor->transformToXML($xml_doc);
+            libxml_set_external_entity_loader(null);
+        }
+        if($html === null || $html === false || $html === '') {
+            error_log('WoW-Armory: XSLT transform failed for ' . $this->xsltPath);
+            return $xml_output;
+        }
+        if(!headers_sent()) {
+            header('Content-Type: text/html; charset=UTF-8');
+        }
+        return $html;
+    }
+
+    /**
+     * libxml external entity loader used during the transform.
+     * Real files are read from disk; a missing "<name>.xml" that has a
+     * matching "<name>.php" page is fetched from this same site (with
+     * the visitor's cookies, so login status stays correct) asking for
+     * raw XML. Anything else resolves to an empty document instead of
+     * a warning, so optional parts never break the page.
+     **/
+    public static function LoadExternalDocument($public_id, $system_id, $context) {
+        $path = $system_id;
+        $query = '';
+        if(strpos($path, '?') !== false) {
+            list($path, $query) = explode('?', $path, 2);
+        }
+        if(stripos($path, 'file://') === 0) {
+            $path = substr($path, 7);
+            if(preg_match('#^/[a-zA-Z]:/#', $path)) {
+                $path = substr($path, 1); // Windows drive letter
+            }
+        }
+        $path = str_replace('\\', '/', urldecode($path));
+        if(is_file($path)) {
+            $handle = @fopen($path, 'rb');
+            if($handle !== false) {
+                return $handle;
+            }
+        }
+        $root = str_replace('\\', '/', dirname(dirname(__DIR__)));
+        if(strpos($path, $root . '/') === 0 && substr($path, -4) === '.xml') {
+            $relative_php = substr($path, strlen($root) + 1, -4) . '.php';
+            if(is_file($root . '/' . $relative_php)) {
+                $xml = self::FetchDynamicDocument($relative_php, $query);
+                if($xml !== null) {
+                    return self::StringStream($xml);
+                }
+            }
+        }
+        return self::StringStream('<?xml version="1.0" encoding="UTF-8"?><page/>');
+    }
+
+    private static function FetchDynamicDocument($relative_php, $query) {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $host = isset($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '127.0.0.1';
+        $base = isset($_SERVER['SCRIPT_NAME']) ? str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])) : '';
+        if($base === '/' || $base === '.') {
+            $base = '';
+        }
+        $url = $scheme . '://' . $host . $base . '/' . $relative_php
+            . '?' . ($query !== '' ? $query . '&' : '') . 'armory_raw=1';
+        if(isset(self::$documentCache[$url])) {
+            return self::$documentCache[$url];
+        }
+        $headers = "Accept: text/xml\r\n";
+        if(!empty($_SERVER['HTTP_COOKIE'])) {
+            $headers .= 'Cookie: ' . $_SERVER['HTTP_COOKIE'] . "\r\n";
+        }
+        if(!empty($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
+            $headers .= 'Accept-Language: ' . $_SERVER['HTTP_ACCEPT_LANGUAGE'] . "\r\n";
+        }
+        $context = stream_context_create(array('http' => array(
+            'method' => 'GET',
+            'header' => $headers,
+            'timeout' => 5,
+            'follow_location' => 0,
+            'ignore_errors' => true,
+        )));
+        $xml = @file_get_contents($url, false, $context);
+        if($xml === false || strpos(ltrim($xml), '<') !== 0
+            || stripos($xml, 'Fatal error') !== false) {
+            error_log('WoW-Armory: document() sub-request failed: ' . $url);
+            $xml = null;
+        }
+        self::$documentCache[$url] = $xml;
+        return $xml;
+    }
+
+    private static function StringStream($contents) {
+        $handle = fopen('php://temp', 'r+');
+        fwrite($handle, $contents);
+        rewind($handle);
+        return $handle;
     }
 
     /**

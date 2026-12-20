@@ -42,7 +42,10 @@ if (!include(__ARMORYDIRECTORY__ . '/includes/revision_nr.php'))
     die('<b>Error:</b> unable to load revision file!');
 
 // Forgot what am I did here :(
-$_SESSION['last_url'] = str_replace('.php', '.xml', $_SERVER['PHP_SELF']) . '?' .str_replace('locale=', 'l=', $_SERVER['QUERY_STRING']);
+if(!isset($_GET['armory_raw'])) {
+    // Not for document() sub-requests made while rendering a page.
+    $_SESSION['last_url'] = str_replace('.php', '.xml', $_SERVER['PHP_SELF']) . '?' .str_replace('locale=', 'l=', $_SERVER['QUERY_STRING']);
+}
 
 Armory::InitializeArmory();
 

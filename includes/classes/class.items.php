@@ -2412,7 +2412,7 @@ Class Items {
                     $xml->XMLWriter()->endElement(); //itemSource
                 }
             }
-            if($itemSource['value'] == 'sourceType.vendor' && $reqArenaRating = self::IsRequiredArenaRating($itemID)) {
+            if(is_array($itemSource) && isset($itemSource['value']) && $itemSource['value'] == 'sourceType.vendor' && $reqArenaRating = self::IsRequiredArenaRating($itemID)) {
                 $xml->XMLWriter()->startElement('requiredPersonalArenaRating');
                 $xml->XMLWriter()->writeAttribute('personalArenaRating', $reqArenaRating);
                 $xml->XMLWriter()->endElement(); //requiredPersonalArenaRating

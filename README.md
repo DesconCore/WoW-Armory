@@ -42,14 +42,21 @@ reputation, guilds, arena teams and ladders, items and search.
 > history is simply not recorded by stock AzerothCore, so the
 > graph, the opposing-teams report and single-match pages still
 > need a patched core (or a module) that fills
-> `armory_game_chart`. Expect rough edges while the revival
-> continues.
+> `armory_game_chart`. Pages are now rendered to HTML on the server
+> (PHP `xsl` extension), since current Chrome removed browser-side
+> XSLT and showed the raw XML instead of the site. Expect rough
+> edges while the revival continues.
 
 ## Requirements
 
 1. Apache HTTP Server with `mod_rewrite`
-2. PHP 7.4 or 8.x with the `mysqli` and `xmlwriter` extensions enabled
-   (the old `mysql` extension was removed in PHP 7.0). The `gmp`
+2. PHP 7.4 or 8.x with the `mysqli`, `xmlwriter` and `xsl` extensions
+   enabled (the old `mysql` extension was removed in PHP 7.0). Pages
+   are rendered on the server with the `xsl` extension because current
+   browsers (Chrome) no longer apply XSLT themselves; if pages show a
+   message about the missing extension, enable `extension=xsl` in
+   `php.ini` (on Windows: `extension=php_xsl.dll`, for example in
+   USBWebServer's `php/php.ini`) and restart the web server. The `gmp`
    extension is optional: it only makes the SRP6 login check faster.
 3. MySQL 5.7 / 8.0 or MariaDB
 4. An AzerothCore 3.3.5 server database (`auth`, `characters`, `world`)
@@ -69,7 +76,9 @@ reputation, guilds, arena teams and ladders, items and search.
    - `$ArmoryConfig['multiRealm'][1]` — your realm: name, server type
      (`SERVER_TRINITY` for AzerothCore) and the `characters` / `world`
      database connections.
-3. Make sure the web server can write to the `cache` folder.
+3. Make sure the web server can write to the `cache` folder. When
+   updating an existing install, clear the `cache` folder once so old
+   cached XML pages are rebuilt as HTML.
 4. For the 3D viewer, see `3DViewer_info.txt`. Note that it is based on
    Flash, which modern browsers no longer run.
 
