@@ -49,6 +49,7 @@ Class XMLHandler {
     private $attData = array();
     private $xsltPath = null;
     private static $documentCache = array();
+    private static $stylesheetDir = null;
 
     public function __construct($locale = null, $region = null) {
         $this->writer = new ArmoryXMLWriter;
@@ -137,8 +138,13 @@ Class XMLHandler {
                 . '<code>php.ini</code>, restart the web server and reload this page.</p>'
                 . '</body></html>';
         }
-        $root = dirname(dirname(__DIR__));
+        // Forward slashes everywhere: a mixed "C:\...\Armory/_layout/x.xsl"
+        // path is not a valid URI base on Windows, so libxml then hands
+        // document() calls to the loader unresolved (relative paths),
+        // which used to come back empty and strip all labels/menus.
+        $root = str_replace('\\', '/', dirname(dirname(__DIR__)));
         $xsl_file = $root . '/' . str_replace('\\', '/', $this->xsltPath);
+        self::$stylesheetDir = dirname($xsl_file);
         $xml_doc = new DOMDocument();
         $xsl_doc = new DOMDocument();
         if(!@$xml_doc->loadXML($xml_output) || !@$xsl_doc->load($xsl_file)) {
@@ -183,35 +189,123 @@ Class XMLHandler {
      * a warning, so optional parts never break the page.
      **/
     public static function LoadExternalDocument($public_id, $system_id, $context) {
-        $path = $system_id;
+        $path = trim((string)$system_id);
         $query = '';
         if(strpos($path, '?') !== false) {
             list($path, $query) = explode('?', $path, 2);
         }
+        $path = str_replace('\\', '/', urldecode($path));
         if(stripos($path, 'file://') === 0) {
             $path = substr($path, 7);
-            if(preg_match('#^/[a-zA-Z]:/#', $path)) {
-                $path = substr($path, 1); // Windows drive letter
-            }
         }
-        $path = str_replace('\\', '/', urldecode($path));
-        if(is_file($path)) {
-            $handle = @fopen($path, 'rb');
-            if($handle !== false) {
-                return $handle;
-            }
+        elseif(stripos($path, 'file:') === 0) {
+            $path = substr($path, 5);
+        }
+        if(preg_match('#^/([a-zA-Z]:/.*)$#', $path, $m)) {
+            $path = $m[1]; // Windows drive letter: /C:/... -> C:/...
         }
         $root = str_replace('\\', '/', dirname(dirname(__DIR__)));
-        if(strpos($path, $root . '/') === 0 && substr($path, -4) === '.xml') {
-            $relative_php = substr($path, strlen($root) + 1, -4) . '.php';
-            if(is_file($root . '/' . $relative_php)) {
-                $xml = self::FetchDynamicDocument($relative_php, $query);
-                if($xml !== null) {
-                    return self::StringStream($xml);
+        foreach(self::DocumentCandidates($path, $root) as $candidate) {
+            if(is_file($candidate)) {
+                $handle = @fopen($candidate, 'rb');
+                if($handle !== false) {
+                    return $handle;
+                }
+            }
+            // Dynamic endpoint: "<name>.xml" served by "<name>.php".
+            if(substr($candidate, -4) === '.xml'
+                && strpos($candidate, $root . '/') === 0) {
+                $relative_php = substr($candidate, strlen($root) + 1, -4) . '.php';
+                if(is_file($root . '/' . $relative_php)) {
+                    $xml = self::FetchDynamicDocument($relative_php, $query);
+                    if($xml !== null) {
+                        return self::StringStream($xml);
+                    }
                 }
             }
         }
+        error_log('WoW-Armory: document() could not resolve ' . $system_id);
         return self::StringStream('<?xml version="1.0" encoding="UTF-8"?><page/>');
+    }
+
+    /**
+     * Possible on-disk locations for a document() reference. libxml
+     * normally hands over an absolute path, but on Windows/Apache the
+     * reference can arrive unresolved ("../_content/en_gb/strings.xml",
+     * "nav/menu.xml") or with a mangled prefix (drive letter treated
+     * as URI scheme, encoded or accented folders). Try, in order: the
+     * path as given, resolved against the stylesheet folder and the
+     * armory root, and finally mapped by its known tail under the
+     * root, so labels and menus load in every setup.
+     **/
+    private static function DocumentCandidates($path, $root) {
+        $candidates = array();
+        $add = function($candidate) use (&$candidates) {
+            $candidate = XMLHandler::NormalizePath($candidate);
+            if($candidate !== '' && !in_array($candidate, $candidates, true)) {
+                $candidates[] = $candidate;
+            }
+        };
+        $add($path);
+        if(!preg_match('#^([a-zA-Z]:)?/#', $path)) {
+            // Relative reference: resolve against likely bases.
+            $bases = array(self::$stylesheetDir, $root . '/_layout', $root);
+            foreach($bases as $base) {
+                if($base) {
+                    $add($base . '/' . $path);
+                }
+            }
+        }
+        // Map by known tail: .../anything/_content/en_gb/strings.xml
+        // becomes <root>/_content/en_gb/strings.xml, and likewise for
+        // the other folders the stylesheets read from.
+        foreach(array('/_content/', '/_layout/', '/_data/', '/data/') as $marker) {
+            $pos = strpos($path, $marker);
+            if($pos !== false) {
+                $add($root . substr($path, $pos));
+            }
+        }
+        // Last resort for endpoints at the root (login-status.xml and
+        // friends): drop leading segments until the tail exists here.
+        if(substr($path, -4) === '.xml') {
+            $segments = explode('/', trim($path, '/'));
+            for($i = 1; $i < count($segments); $i++) {
+                $add($root . '/' . implode('/', array_slice($segments, $i)));
+            }
+            $add($root . '/' . basename($path));
+        }
+        return $candidates;
+    }
+
+    /** Resolve "." and ".." segments without touching the disk. **/
+    private static function NormalizePath($path) {
+        $prefix = '';
+        if(preg_match('#^([a-zA-Z]:)(/.*)?$#', $path, $m)) {
+            $prefix = $m[1];
+            $path = isset($m[2]) ? $m[2] : '/';
+        }
+        elseif(strpos($path, '/') === 0) {
+            $prefix = '/';
+        }
+        $parts = array();
+        foreach(explode('/', $path) as $part) {
+            if($part === '' || $part === '.') {
+                continue;
+            }
+            if($part === '..') {
+                array_pop($parts);
+                continue;
+            }
+            $parts[] = $part;
+        }
+        $normalized = implode('/', $parts);
+        if($prefix === '/') {
+            return '/' . $normalized;
+        }
+        if($prefix !== '') {
+            return $prefix . '/' . $normalized;
+        }
+        return $normalized;
     }
 
     private static function FetchDynamicDocument($relative_php, $query) {
@@ -241,6 +335,22 @@ Class XMLHandler {
             'ignore_errors' => true,
         )));
         $xml = @file_get_contents($url, false, $context);
+        if($xml === false && function_exists('curl_init')) {
+            // Some portable stacks (USBWebServer) ship allow_url_fopen=Off.
+            $curl = curl_init($url);
+            $curl_headers = array('Accept: text/xml');
+            if(!empty($_SERVER['HTTP_COOKIE'])) {
+                $curl_headers[] = 'Cookie: ' . $_SERVER['HTTP_COOKIE'];
+            }
+            curl_setopt_array($curl, array(
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER => $curl_headers,
+                CURLOPT_TIMEOUT => 5,
+                CURLOPT_FOLLOWLOCATION => false,
+            ));
+            $xml = curl_exec($curl);
+            curl_close($curl);
+        }
         if($xml === false || strpos(ltrim($xml), '<') !== 0
             || stripos($xml, 'Fatal error') !== false) {
             error_log('WoW-Armory: document() sub-request failed: ' . $url);
