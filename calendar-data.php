@@ -10,10 +10,13 @@
  * which does not exist on a private server, so the calendar always
  * failed to load and showed a misleading error dialog. This endpoint
  * answers the same callbacks from the standard AzerothCore tables
- * calendar_events and calendar_invites. World events (holidays,
- * Darkmoon Faire, battleground weekends, weekly events) come from
- * the world database game_event table, expanding its recurrence
- * (occurence/length in minutes) into the requested month. Raid
+ * calendar_events and calendar_invites. Only the main world events
+ * are shown: holidays (game_event rows with a holiday id) and the
+ * Darkmoon Faire, each marked only on the day it begins and the day
+ * it ends, instead of filling every day in between. Battleground
+ * weekends and weekly events (no holiday id) are left out. The
+ * recurrence (occurence/length in minutes) is expanded into the
+ * requested month. Raid
  * lockouts/resets have no honest source here and return no events.
  * Event actions are read-only here: answering an invite stays an
  * in-game action, so actions report failure instead of writing.
@@ -92,25 +95,21 @@ function CalendarEventToArray($row, $character, $event_types, $invite_statuses) 
     return $event;
 }
 
-// Which calendar filter a game_event row belongs to. The description
-// is the only name the world database carries, so classification is
-// by its well-known wording, then by the holiday id and recurrence.
+// Which calendar filter a game_event row belongs to, or null when
+// the row is not a main event. Main holidays carry a holiday id in
+// game_event (Winter Veil, Hallow's End, Brewfest and so on); the
+// Darkmoon Faire rows have none, so they are matched by their
+// well-known description. Battleground weekends, fishing contests
+// and other weekly events have no holiday id and are left out.
 function GameEventCalendarType($row) {
     $description = (string) $row['description'];
     if(stripos($description, 'darkmoon') !== false) {
         return 'darkmoon';
     }
-    if(stripos($description, 'call to arms') !== false || stripos($description, 'battleground') !== false) {
-        return 'bg';
-    }
     if((int) $row['holiday'] > 0) {
         return 'holiday';
     }
-    $occurence = (int) $row['occurence'];
-    if($occurence > 0 && $occurence <= 10080) { // repeats at least weekly
-        return 'holidayWeekly';
-    }
-    return 'holiday';
+    return null;
 }
 
 // Expand game_event rows into the occurrences overlapping one month,
@@ -163,15 +162,34 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
                 continue;
             }
             $summary = trim((string) $row['description']);
-            $events[] = array(
-                'id' => (int) $row['eventEntry'],
-                'calendarType' => $type,
-                'summary' => $summary !== '' ? $summary : 'Game event',
-                'description' => $summary,
-                'start' => $t * 1000,
-                'end' => ($t + $length) * 1000,
-                'icon' => '',
-            );
+            if($summary === '') {
+                $summary = 'Game event';
+            }
+            // Only the first and the last day are marked, never the
+            // days in between: each marker is a single-day event, so
+            // the calendar script does not span it across the month.
+            // The end marker sits on the last moment of the event,
+            // which is the final day even when it ends at midnight.
+            $end_marker = $length > 0 ? $t + $length - 1 : $t;
+            $multi_day = date('Y-m-d', $t) !== date('Y-m-d', $end_marker);
+            $markers = array(array($t, $multi_day ? $summary . ' Begins' : $summary));
+            if($multi_day) {
+                $markers[] = array($end_marker, $summary . ' Ends');
+            }
+            foreach($markers as $marker) {
+                if($marker[0] < $month_start || $marker[0] >= $month_end) {
+                    continue;
+                }
+                $events[] = array(
+                    'id' => (int) $row['eventEntry'],
+                    'calendarType' => $type,
+                    'summary' => $marker[1],
+                    'description' => $summary,
+                    'start' => $marker[0] * 1000,
+                    'end' => $marker[0] * 1000,
+                    'icon' => '',
+                );
+            }
             if($occurence <= 0) {
                 break;
             }
@@ -191,7 +209,9 @@ if($callback === 'calendar.loadEvents') {
     $events = array();
     $month_start = mktime(0, 0, 0, $month, 1, $year);
     $month_end = mktime(0, 0, 0, $month + 1, 1, $year);
-    if(in_array($type, array('holiday', 'bg', 'darkmoon', 'holidayWeekly'), true) && $realmId !== null) {
+    // 'bg' and 'holidayWeekly' are still requested by the page, but
+    // only main events are shown, so they answer with no events.
+    if(in_array($type, array('holiday', 'darkmoon'), true) && $realmId !== null) {
         $events = GameEventsForMonth(Armory::$realmData[$realmId], $type, $month_start, $month_end);
     }
     if($type === 'player' && $db && $character) {
