@@ -104,6 +104,17 @@ Class Mangos {
      * @param    string $infoType
      * @return   mixed
      **/
+    // Map where a creature entry is spawned. AzerothCore stores the
+    // template entry in creature.id1 (id2/id3 are alternate spawns);
+    // there is no creature.id column. Empty entry means no lookup.
+    private static function GetCreatureMap($entry) {
+        $entry = (int) $entry;
+        if($entry <= 0) {
+            return false;
+        }
+        return Armory::$wDB->selectCell("SELECT `map` FROM `creature` WHERE `id1`=%d OR `id2`=%d OR `id3`=%d LIMIT 1", $entry, $entry, $entry);
+    }
+
     public static function GetQuestInfo($quest, $infoType) {
         switch($infoType) {
             case 'LogTitle':
@@ -122,7 +133,7 @@ Class Mangos {
 				break;
 			case 'map':
 				$quester = Armory::$wDB->selectCell("SELECT `id` FROM `creature_questender` WHERE `quest`=%d", $quest);
-				$mapID = Armory::$wDB->selectCell("SELECT `map` FROM `creature` WHERE `id`=%d", $quester);
+				$mapID = self::GetCreatureMap($quester);
 				$info = Armory::$aDB->selectCell("SELECT `name_%s` FROM `ARMORYDBPREFIX_maps` WHERE `id`=%d", Armory::GetLocale(), $mapID);
                 break;
 			}
@@ -270,7 +281,7 @@ Class Mangos {
 				$info = Armory::$wDB->selectCell("SELECT `minlevel` FROM `creature_template` WHERE `entry`=%d", $npc);
 				break;
 			case 'map':
-				$mapID = Armory::$wDB->selectCell("SELECT `map` FROM `creature` WHERE `id`=%d LIMIT 1", $npc);
+				$mapID = self::GetCreatureMap($npc);
                 if(!$mapID) {
                     $killCredit = Armory::$wDB->selectRow("SELECT `KillCredit1`, `KillCredit2` FROM `creature_template` WHERE `entry`=%d", $npc);
                     if($killCredit['KillCredit1'] > 0) {
@@ -282,7 +293,7 @@ Class Mangos {
                     else {
                         $kc_entry = false;
                     }
-                    $mapID = Armory::$wDB->selectCell("SELECT `map` FROM `creature` WHERE `id`=%d LIMIT 1", $kc_entry);
+                    $mapID = self::GetCreatureMap($kc_entry);
                     if(!$mapID) {
                         return false;
                     }
@@ -295,7 +306,7 @@ Class Mangos {
 				}
 				break;
             case 'areaUrl':
-                $mapID = Armory::$wDB->selectCell("SELECT `map` FROM `creature` WHERE `id`=%d LIMIT 1", $npc);
+                $mapID = self::GetCreatureMap($npc);
                 if(!$mapID) {
                     $killCredit = Armory::$wDB->selectRow("SELECT `KillCredit1`, `KillCredit2` FROM `creature_template` WHERE `entry`=%d", $npc);
                     if($killCredit['KillCredit1'] > 0) {
@@ -307,7 +318,7 @@ Class Mangos {
                     else {
                         $kc_entry = false;
                     }
-                    $mapID = Armory::$wDB->selectCell("SELECT `map` FROM `creature` WHERE `id`=%d LIMIT 1", $kc_entry);
+                    $mapID = self::GetCreatureMap($kc_entry);
                     if(!$mapID) {
                         return false;
                     }
@@ -318,7 +329,7 @@ Class Mangos {
                 }
                 break;
             case 'mapID':
-                $info = Armory::$wDB->selectCell("SELECT `map` FROM `creature` WHERE `id`=%d LIMIT 1", $npc);
+                $info = self::GetCreatureMap($npc);
                 break;
             case 'rank':
                 return Armory::$wDB->selectCell("SELECT `rank` FROM `creature_template` WHERE `entry`=%d", $npc);
@@ -364,7 +375,7 @@ Class Mangos {
                     // 10 Heroic
                     return 2;
                 }
-                elseif($query['difficulty_entry_3' > 0]) {
+                elseif($query['difficulty_entry_3'] > 0) {
                     // 25 Heroic
                     return 3;
                 }
@@ -374,7 +385,7 @@ Class Mangos {
                 }
                 break;
             case 'instance_type':
-                $mapID = Armory::$wDB->selectCell("SELECT `map` FROM `creature` WHERE `id`=%d LIMIT 1", $npc);
+                $mapID = self::GetCreatureMap($npc);
                 $instanceInfo = Armory::$aDB->selectCell("SELECT MAX(`max_players`) FROM `ARMORYDBPREFIX_instances_difficulty` WHERE `mapID`=%d", $mapID);
                 if($instanceInfo == 5) {
                     // Dungeon

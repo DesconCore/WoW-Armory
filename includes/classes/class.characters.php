@@ -584,33 +584,24 @@ Class Characters {
 
     /**
      * Equipped items as slot => item entry, from stock AzerothCore
-     * tables. Uses the `item_template` column of `character_inventory`
-     * when present and falls back to joining `item_instance`, so older
-     * character databases without that column still work.
+     * tables: character_inventory only holds the item guid, the entry
+     * comes from item_instance.itemEntry.
      * @category Characters class
      * @access   private
      * @param    int $guid
      * @return   array
      **/
     private function GetEquippedSlotEntries($guid) {
-        $this->db->SkipNextError();
         $inventory = $this->db->select(
-            "SELECT `slot`, `item_template` FROM `character_inventory`
-             WHERE `guid` = %d AND `bag` = 0 AND `slot` < %d",
+            "SELECT `character_inventory`.`slot` AS `slot`,
+                    `item_instance`.`itemEntry` AS `item_template`
+             FROM `character_inventory`
+             JOIN `item_instance`
+               ON `item_instance`.`guid` = `character_inventory`.`item`
+             WHERE `character_inventory`.`guid` = %d
+               AND `character_inventory`.`bag` = 0
+               AND `character_inventory`.`slot` < %d",
             $guid, INV_MAX);
-        if(!is_array($inventory) || !$inventory) {
-            $this->db->SkipNextError();
-            $inventory = $this->db->select(
-                "SELECT `character_inventory`.`slot` AS `slot`,
-                        `item_instance`.`itemEntry` AS `item_template`
-                 FROM `character_inventory`
-                 JOIN `item_instance`
-                   ON `item_instance`.`guid` = `character_inventory`.`item`
-                 WHERE `character_inventory`.`guid` = %d
-                   AND `character_inventory`.`bag` = 0
-                   AND `character_inventory`.`slot` < %d",
-                $guid, INV_MAX);
-        }
         $slot_entry = array();
         if(is_array($inventory)) {
             foreach($inventory as $row) {
