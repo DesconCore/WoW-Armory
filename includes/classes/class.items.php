@@ -229,9 +229,9 @@ Class Items {
         $questLoot = Armory::$wDB->selectCell
         ("
         SELECT `Id` FROM `quest_template`
-        WHERE `RewardChoiceItemId1` = %d OR `RewardChoiceItemId2` = %d OR `RewardChoiceItemId3` = %d OR
-              `RewardChoiceItemId4` = %d OR `RewardChoiceItemId5` = %d OR `RewardChoiceItemId6` = %d OR
-              `RewardItemID1` = %d OR `RewardItemID2` = %d OR `RewardItemID3` = %d OR `RewardItemID4` = %d LIMIT 1",
+        WHERE `RewardChoiceItemID1` = %d OR `RewardChoiceItemID2` = %d OR `RewardChoiceItemID3` = %d OR
+              `RewardChoiceItemID4` = %d OR `RewardChoiceItemID5` = %d OR `RewardChoiceItemID6` = %d OR
+              `RewardItem1` = %d OR `RewardItem2` = %d OR `RewardItem3` = %d OR `RewardItem4` = %d LIMIT 1",
             $item, $item, $item, $item, $item, $item, $item, $item, $item, $item
         );
         if($questLoot) {
@@ -372,9 +372,9 @@ Class Items {
                 ("
                 SELECT `Id` AS `id`, `LogTitle` AS `LogTitle`, `QuestLevel` AS `QuestLevel`, `MinLevel` AS `MinLevel`, `SuggestedGroupNum` AS `SuggestedGroupNum`
                 FROM `quest_template`
-                WHERE `RewardChoiceItemId1` = %d OR `RewardChoiceItemId2` = %d OR `RewardChoiceItemId3` = %d OR
-                      `RewardChoiceItemId4` = %d OR `RewardChoiceItemId5` = %d OR `RewardChoiceItemId6` = %d OR
-                      `RewardItemID1` = %d OR `RewardItemID2` = %d OR `RewardItemID3` = %d OR `RewardItemID4` = %d",
+                WHERE `RewardChoiceItemID1` = %d OR `RewardChoiceItemID2` = %d OR `RewardChoiceItemID3` = %d OR
+                      `RewardChoiceItemID4` = %d OR `RewardChoiceItemID5` = %d OR `RewardChoiceItemID6` = %d OR
+                      `RewardItem1` = %d OR `RewardItem2` = %d OR `RewardItem3` = %d OR `RewardItem4` = %d",
                     $item, $item, $item, $item, $item, $item, $item, $item, $item, $item
                 );
                 if(!is_array($QuestLoot)) {
