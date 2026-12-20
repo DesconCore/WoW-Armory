@@ -521,9 +521,11 @@
 		CALENDAR_DATA.iconURIFunc = function(event, ongoing, detail) {
 			var size = detail ? 75 : 121;
 			if(event.icon.length == 0) {
-				if(ongoing || event.calendarType != 'bg')
-					return null;
-				return 'wow-icons/_images/calendar/' + size + '/calendar_defaultholiday.png';
+				return null;
+			}
+			// Icons shipped in this repository are given as a path.
+			if(event.icon.indexOf('/') != -1) {
+				return event.icon;
 			}
 			if(ongoing)
 			<!-- todo: retrieve lower-cased icon names for holidays and remove explicit lower-casing -->

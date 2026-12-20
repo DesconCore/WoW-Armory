@@ -421,6 +421,9 @@ div > .calendar-confirmation-dialog {
 	height: 75px;
 	border: 1px #dcb560 solid;
 	background-color: #f5ebca;
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 64px 64px;
 }
 
 .calendar-confirmation-dialog .title-container,
@@ -1026,7 +1029,10 @@ div > .calendar-day-events-select {
 .day-deco-event {
 	position: absolute;
 	width: 121px;
-	height: 121px
+	height: 121px;
+	background-repeat: no-repeat;
+	background-position: center 18px;
+	background-size: 64px 64px
 }
 
 .day-content {

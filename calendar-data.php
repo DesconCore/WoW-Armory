@@ -112,6 +112,36 @@ function GameEventCalendarType($row) {
     return null;
 }
 
+// Icon for a main world event, using only images already shipped in
+// the repository (the original calendar icon set is not included).
+// Matched by the well-known game_event description; unknown events
+// return an empty icon and the page shows no decoration for them.
+function GameEventIcon($description) {
+    $icons = array(
+        'winter veil' => 'Achievement_WorldEvent_Merrymaker.jpg',
+        "hallow's end" => 'Achievement_Halloween_Smiley_01.jpg',
+        'hallows end' => 'Achievement_Halloween_Smiley_01.jpg',
+        'brewfest' => 'Achievement_WorldEvent_Brewmaster.jpg',
+        'midsummer' => 'INV_SummerFest_FireFlower.jpg',
+        'lunar festival' => 'Achievement_WorldEvent_Lunar.jpg',
+        'love is in the air' => 'Achievement_WorldEvent_Valentine.jpg',
+        'noblegarden' => 'Achievement_Noblegarden_Chocolate_Egg.jpg',
+        "children's week" => 'Achievement_WorldEvent_ChildrensWeek.jpg',
+        'childrens week' => 'Achievement_WorldEvent_ChildrensWeek.jpg',
+        "pilgrim's bounty" => 'Achievement_WorldEvent_Thanksgiving.jpg',
+        'pilgrims bounty' => 'Achievement_WorldEvent_Thanksgiving.jpg',
+        'darkmoon' => 'INV_Misc_Ticket_Darkmoon_01.jpg',
+        'day of the dead' => 'INV_Misc_BreadoftheDead.jpg',
+    );
+    $description = strtolower((string) $description);
+    foreach($icons as $needle => $icon) {
+        if(strpos($description, $needle) !== false) {
+            return 'wow-icons/_images/64x64/' . $icon;
+        }
+    }
+    return '';
+}
+
 // Expand game_event rows into the occurrences overlapping one month,
 // in the shape the calendar script expects. Recurrence follows the
 // core: occurrences start every "occurence" minutes from start_time,
@@ -187,7 +217,7 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
                     'description' => $summary,
                     'start' => $marker[0] * 1000,
                     'end' => $marker[0] * 1000,
-                    'icon' => '',
+                    'icon' => GameEventIcon($summary),
                 );
             }
             if($occurence <= 0) {
