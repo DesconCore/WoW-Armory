@@ -27,7 +27,7 @@
 <html>
 <head>
 	<link rel="shortcut icon" href="favicon.ico" />
-    <link rel="search" type="application/opensearchdescription+xml" href="../_content/{$lang}/searchplugin.xml" title="{$loc/strs/common/str[@id='the-wow-armory']}" />
+    <link rel="search" type="application/opensearchdescription+xml" href="search-plugin.xml?descriptor=1" title="{$loc/strs/common/str[@id='the-wow-armory']}" />
 	<title><xsl:value-of select="$loc/strs/common/str[@id='the-wow-armory']"/>
         <xsl:if test="tabInfo/@tab = 'character'" > - <xsl:value-of select="characterInfo/character/@name"/> @ <xsl:value-of select="characterInfo/character/@realm"/> - <xsl:variable name="tablabel" select="concat('armory.tabs.',tabInfo/@subTab)"/><xsl:value-of select="$loc/strs/unsorted/str[@id=$tablabel]"/></xsl:if>
 

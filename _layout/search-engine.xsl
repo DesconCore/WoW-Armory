@@ -29,14 +29,17 @@
 
 	<script type="text/javascript">
 	
-		//for ie and firefox
+		//for ie and firefox; modern browsers pick the descriptor up
+		//from the link rel="search" tag in the page header instead
 		function addProvider(whichLang){
-			
-			var currDomain = "http://" + document.domain;
-			var currPort = window.location.port;
-			if (currPort) { currDomain += ":" + currPort; }
-			window.external.AddSearchProvider(currDomain + "/_content/"+whichLang+"/searchplugin.xml");
-					
+
+			var descriptor = window.location.href.replace(/[^\/]*(\?.*)?$/, "search-plugin.xml?descriptor=1");
+			if (window.external &amp;&amp; window.external.AddSearchProvider) {
+				window.external.AddSearchProvider(descriptor);
+			} else {
+				window.location.href = descriptor;
+			}
+
 			return false;
 		}
 	
@@ -69,7 +72,7 @@
 	<xsl:if test = "$lang = 'en_us'">	
 		<div class="plugin opera" style="background:url(images/{$lang}/plugin-opera.jpg) 0 0 no-repeat;">
 			<div class="installbutton">
-				<a href="opera:/edit/Search,%22{$loc/strs/common/str[@id='url.armory']}search.xml?searchQuery=%s&amp;searchType=all%22" 
+				<a href="search.xml?searchQuery=%s&amp;searchType=all" 
 					title="{$loc/strs/searchPlugin/str[@id='operaplugintitle']}">
 					<span><xsl:value-of select="$loc/strs/searchPlugin/str[@id='installnow']"/></span>
 				</a>
