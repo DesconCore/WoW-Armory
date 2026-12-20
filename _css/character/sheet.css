@@ -354,3 +354,13 @@ ul.badges-pvp li .rank-num{width:60px;height:40px;margin:0 0 0 -30px;padding:0;b
 
 .noFlash { padding:20px; }
 .noFlash a { float:right; padding:20px; }
+/* Paperdoll center: replaces the old Flash 3D model viewer */
+.paperdollCenter { text-align:center; padding-top:70px; }
+.paperdollPortrait img { width:128px; height:128px; border:3px solid #6b5320; border-radius:8px; box-shadow:0 0 18px rgba(0,0,0,.55), inset 0 0 0 2px #c9a227; background:#1a1408; }
+.paperdollName { margin-top:14px; font-size:24px; font-weight:bold; color:#ffd200; text-shadow:1px 1px 2px #000; }
+.paperdollGuild { margin-top:4px; font-size:14px; color:#40c040; text-shadow:1px 1px 2px #000; }
+.paperdollGuild a { color:#40c040; text-decoration:none; }
+.paperdollGuild a:hover { text-decoration:underline; }
+.paperdollDesc { margin-top:10px; font-size:14px; color:#fff; text-shadow:1px 1px 2px #000; }
+.paperdollIcon { vertical-align:middle; margin-right:4px; }
+.paperdollRealm { margin-top:4px; font-size:12px; color:#d8c690; text-shadow:1px 1px 2px #000; }

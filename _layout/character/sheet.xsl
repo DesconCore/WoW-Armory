@@ -544,49 +544,41 @@
 </xsl:template>
 
 <xsl:template name="character_model">
-        <div id="debugtxt"></div>
-		<div class="profileCenter" id="center_target">
-        <div id="pose_saving"><span><xsl:value-of select="$loc/strs/common/str[@id='saving']"/></span></div>
-        <div id="pose_save_ok"><span><xsl:value-of select="$loc/strs/common/str[@id='pose_saved']"/></span></div>
-        <xsl:variable name="modelBasePath" select="character/modelBasePath/@value"  />		
-        
-		  <!-- Model Viewer -->
-          <div id="ModelViewer3">
-          <div class="noFlash"><a href="http://www.adobe.com/shockwave/download/download.cgi?P1_Prod_Version=ShockwaveFlash" target="_blank" class="noflash"><img src="images/{$lang}/getflash.gif" class="p" align="right"/></a> <xsl:value-of select="$loc/strs/common/str[@id='related-info.noflash']"/></div>
-		  <script type="text/javascript" src="_js/character/charactermodel.js"></script>
-		  <script src="shared/global/third-party/swfobject2/swfobject.js" type="text/javascript"></script>
-		  <script type="text/javascript">
-		 if(!init3dvars) var init3dvars = null
-		 if(!charUrl) var charUrl = '<xsl:value-of select="character/@charUrl"/>'
-		  function buildModelViewer(attr)
-		  {		var lang = "<xsl:value-of select="$lang"/>".split("_")[0].toLowerCase()
-		  		if ("<xsl:value-of select="$lang"/>" == "zh_tw") lang = "zh_tw"
-		  		var modelserver = "<xsl:value-of select="$modelBasePath"/>"
-                var embedlink = '&lt;iframe src="'+String(window.location).split('character')[0]+'character-model-embed.xml?<xsl:value-of select="character/@charUrl"/>&amp;rhtml=true" scrolling="no" height="588" width="321" frameborder="0"&gt;&lt;/iframe&gt;'
-				var stringslink = "_content/<xsl:value-of select="$lang"/>/modelConfig_strings.xml";
-				var logolink = "models/images/logo/armory-logo-"+lang+".png" 
-				var params = { menu: "false", scale: "noScale", allowFullscreen: "true", allowScriptAccess: "always", bgcolor:"#E3C96A", wmode:"opaque" };
-                var attributes = { id:"ModelViewer3" };
-                var flashvars = { character: theCharName, modelUrl: "character-model.xml?"+encodeURIComponent(charUrl), fileServer: "models/", 
-								  embedlink:encodeURIComponent(embedlink), strings:stringslink, logoImg:logolink, embedded:true,
-								  loadingtxt:"<xsl:value-of select="$loc/strs/common/str[@id='loading']"/>" //"
-								};
-				if(getcookie2){ var modelCookies = getArmoryCookies("3d"); 
-								for(xi in modelCookies) { flashvars[xi] = modelCookies[xi] } 
-							  }
-				if(init3dvars)	{ for (var i in init3dvars){ flashvars[i] = init3dvars[i]; } 
-									if(init3dvars.bgColor){ params.bgcolor = "#"+init3dvars.bgColor.slice(2) }
-								}
-				if(attr){ for (var i in attr){ flashvars[i] = attr[i]; } }
-                swfobject.embedSWF("models/flash/ModelViewer3.swf", "ModelViewer3", "100%", "100%", "10.0.0", "models/flash/expressInstall.swf", flashvars, params, attributes);
-				$(document).ready(function () { bindMouseActions() });	
-		  }
-			var str_loginExpired = "<xsl:value-of select="$loc/strs/login/str[@id='armory.login.loginrequired']"/>" //"
-			buildModelViewer()
-            </script>
-          </div>
-
-          <!-- End Viewer -->
+        <!-- Paperdoll center (replaces the old Flash 3D model viewer,
+             which modern browsers no longer run). Portrait, name and
+             guild come from the character header; the equipped items
+             around it are rendered by populate_gear/gearSlot. -->
+        <div class="profileCenter paperdollCenter" id="center_target">
+            <div class="paperdollPortrait">
+                <xsl:choose>
+                    <xsl:when test="character/@level &gt;= 80">
+                        <img src="images/portraits/wow-80/{character/@genderId}-{character/@raceId}-{character/@classId}.gif" alt="" />
+                    </xsl:when>
+                    <xsl:when test="character/@level &gt;= 70">
+                        <img src="images/portraits/wow-70/{character/@genderId}-{character/@raceId}-{character/@classId}.gif" alt="" />
+                    </xsl:when>
+                    <xsl:when test="character/@level &gt;= 60">
+                        <img src="images/portraits/wow/{character/@genderId}-{character/@raceId}-{character/@classId}.gif" alt="" />
+                    </xsl:when>
+                    <xsl:otherwise>
+                        <img src="images/portraits/wow-default/{character/@genderId}-{character/@raceId}-{character/@classId}.gif" alt="" />
+                    </xsl:otherwise>
+                </xsl:choose>
+            </div>
+            <div class="paperdollName">
+                <xsl:if test="character/@prefix"><xsl:value-of select="character/@prefix" /></xsl:if>
+                <xsl:value-of select="character/@name" />
+                <xsl:if test="character/@suffix"><xsl:value-of select="character/@suffix" /></xsl:if>
+            </div>
+            <xsl:if test="character/@guildName">
+                <div class="paperdollGuild">&lt;<a href="guild-info.xml?{character/@guildUrl}"><xsl:value-of select="character/@guildName" /></a>&gt;</div>
+            </xsl:if>
+            <div class="paperdollDesc">
+                <img class="paperdollIcon" src="images/icons/race/{character/@raceId}-{character/@genderId}.gif" alt="" />
+                <img class="paperdollIcon" src="images/icons/class/{character/@classId}.gif" alt="" />
+                <xsl:value-of select="character/@level" />&#160;<xsl:value-of select="character/@race" />&#160;<xsl:value-of select="character/@class" />
+            </div>
+            <div class="paperdollRealm"><xsl:value-of select="character/@realm" /></div>
         </div>
 </xsl:template>
 
