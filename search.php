@@ -51,6 +51,14 @@ if(isset($_GET['searchQuery'])) {
     }
     $search->SetSearchQuery($utils->escape($_GET['searchQuery']));
 }
+// Old links (e.g. arena calculator item costs) wrap the filters in fl[...].
+if(isset($_GET['fl']) && is_array($_GET['fl'])) {
+    foreach($_GET['fl'] as $fl_key => $fl_value) {
+        if(!isset($_GET[$fl_key])) {
+            $_GET[$fl_key] = $fl_value;
+        }
+    }
+}
 if(isset($_GET['source'])) {
     $advancedItemsSearch = true;
     $search->get_array = $_GET;

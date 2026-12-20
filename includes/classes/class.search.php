@@ -949,6 +949,12 @@ Class SearchMgr {
             if(!is_array($current) || !isset($current[0]) || !isset($current[1])) {
                 continue;
             }
+            // Old links wrap filters in fl[...], URL-encoded in the query string.
+            $current[0] = urldecode($current[0]);
+            if(preg_match('/^fl\[(.+)\]$/', $current[0], $fl_match)) {
+                $current[0] = $fl_match[1];
+            }
+            $current[1] = urldecode($current[1]);
             switch($current[0]) {
                 case 'classType':
                     if($current[1] != 'all') {
