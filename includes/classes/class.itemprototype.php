@@ -29,6 +29,7 @@ if(!defined('__ARMORY__')) {
 /**
  * This class used in item tooltips.
  **/
+#[AllowDynamicProperties]
 Class ItemPrototype {
 
     public $entry;

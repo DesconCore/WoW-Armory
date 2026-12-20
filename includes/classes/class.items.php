@@ -230,8 +230,9 @@ Class Items {
         ("
         SELECT `Id` FROM `quest_template`
         WHERE `RewardChoiceItemId1` = %d OR `RewardChoiceItemId2` = %d OR `RewardChoiceItemId3` = %d OR
-              `RewardChoiceItemId4` = %d OR `RewardChoiceItemId5` = %d OR `RewardChoiceItemId6` = %d LIMIT 1",
-            $item, $item, $item, $item, $item, $item
+              `RewardChoiceItemId4` = %d OR `RewardChoiceItemId5` = %d OR `RewardChoiceItemId6` = %d OR
+              `RewardItemID1` = %d OR `RewardItemID2` = %d OR `RewardItemID3` = %d OR `RewardItemID4` = %d LIMIT 1",
+            $item, $item, $item, $item, $item, $item, $item, $item, $item, $item
         );
         if($questLoot) {
             return array('value' => 'sourceType.questReward');
@@ -372,8 +373,9 @@ Class Items {
                 SELECT `Id` AS `id`, `LogTitle` AS `LogTitle`, `QuestLevel` AS `QuestLevel`, `MinLevel` AS `MinLevel`, `SuggestedGroupNum` AS `SuggestedGroupNum`
                 FROM `quest_template`
                 WHERE `RewardChoiceItemId1` = %d OR `RewardChoiceItemId2` = %d OR `RewardChoiceItemId3` = %d OR
-                      `RewardChoiceItemId4` = %d OR `RewardChoiceItemId5` = %d OR `RewardChoiceItemId6` = %d",
-                    $item, $item, $item, $item, $item, $item
+                      `RewardChoiceItemId4` = %d OR `RewardChoiceItemId5` = %d OR `RewardChoiceItemId6` = %d OR
+                      `RewardItemID1` = %d OR `RewardItemID2` = %d OR `RewardItemID3` = %d OR `RewardItemID4` = %d",
+                    $item, $item, $item, $item, $item, $item, $item, $item, $item, $item
                 );
                 if(!is_array($QuestLoot)) {
                     return false;
@@ -390,7 +392,7 @@ Class Items {
                 break;
             case 'queststart':
                 $QuestStart = Armory::$wDB->selectCell("SELECT `startquest` FROM `item_template` WHERE `entry`=%d", $item);
-                if(!is_array($QuestStart)) {
+                if(!$QuestStart) {
                     return false;
                 }
                 $lootTable = Armory::$wDB->selectRow("SELECT `Id` AS `id`, `LogTitle` AS `LogTitle`, `QuestLevel` AS `QuestLevel`, `MinLevel` AS `MinLevel`, `SuggestedGroupNum` AS `SuggestedGroupNum` FROM `quest_template` WHERE `Id`=%d", $QuestStart);
@@ -401,38 +403,32 @@ Class Items {
                 $lootTable['area'] =  Mangos::GetQuestInfo($QuestStart, 'map');
                 break;
             case 'providedfor':
-                $QuestInfo = Armory::$wDB->select("SELECT `Id` AS `Id`, `QuestLevel` AS `QuestLevel`, `LogTitle` AS `LogTitle`, `MinLevel` AS `MinLevel`, `SuggestedGroupNum` AS `SuggestedGroupNum` FROM `quest_template` WHERE `StartItem`=%d", $item);
+                $QuestInfo = Armory::$wDB->select("SELECT `Id` AS `id`, `QuestLevel` AS `QuestLevel`, `LogTitle` AS `LogTitle`, `MinLevel` AS `MinLevel`, `SuggestedGroupNum` AS `SuggestedGroupNum` FROM `quest_template` WHERE `StartItem`=%d", $item);
                 if(!is_array($QuestInfo)) {
                     return false;
                 }
                 $i = 0;
                 foreach($QuestInfo as $quest) {
                     $lootTable[$i] = $quest;
-                    if(Armory::GetLocale() != 'en_gb' || Armory::GetLocale() != 'en_us') {
-                        if (empty($lootTable[$i])) {
-                            $lootTable[$i]['name'] = Mangos::GetQuestInfo($quest['id'], 'LogTitle');
-                        }
-                    }
-                    if (empty($lootTable[$i])) {
-                        $lootTable[$i]['area'] = Mangos::GetQuestInfo($quest['id'], 'map');
-                    }
+                    $lootTable[$i]['name'] = Mangos::GetQuestInfo($quest['id'], 'LogTitle');
+                    $lootTable[$i]['area'] = Mangos::GetQuestInfo($quest['id'], 'map');
+                    $i++;
                 }
                 break;
             case 'objectiveof':
                 $QuestInfo = Armory::$wDB->select("
                 SELECT `Id` AS `id`, `QuestLevel` AS `QuestLevel`, `LogTitle` AS `LogTitle`, `MinLevel` AS `MinLevel`, `SuggestedGroupNum` AS `SuggestedGroupNum`
                     FROM `quest_template`
-                        WHERE `RequiredItemId1`=%d OR `RequiredItemId2`=%d OR `RequiredItemId3`=%d OR `RequiredItemId4`=%d OR `RequiredItemId5`=%d", $item, $item, $item, $item, $item);
+                        WHERE `RequiredItemId1`=%d OR `RequiredItemId2`=%d OR `RequiredItemId3`=%d OR `RequiredItemId4`=%d OR `RequiredItemId5`=%d OR `RequiredItemId6`=%d", $item, $item, $item, $item, $item, $item);
                 if(!is_array($QuestInfo)) {
                     return false;
                 }
                 $i = 0;
                 foreach($QuestInfo as $quest) {
                     $lootTable[$i] = $quest;
-                    if(Armory::GetLocale() != 'en_gb' || Armory::GetLocale() != 'en_us') {
-                        $lootTable[$i]['name'] = Mangos::GetQuestInfo($quest['id'], 'LogTitle');
-                    }
+                    $lootTable[$i]['name'] = Mangos::GetQuestInfo($quest['id'], 'LogTitle');
                     $lootTable[$i]['area'] = Mangos::GetQuestInfo($quest['id'], 'map');
+                    $i++;
                 }
                 break;
             case 'disenchant':
@@ -811,7 +807,7 @@ Class Items {
      * @param    int $serverType
      * @return   array
      **/
-    public function GetItemDurabilityByItemGuid($item_guid, $serverType) {
+    public static function GetItemDurabilityByItemGuid($item_guid, $serverType) {
         $durability = array('current' => 0, 'max' => 0);
         switch($serverType) {
             case SERVER_MANGOS:
@@ -840,7 +836,7 @@ Class Items {
      * @param    ArmoryDatabaseHandler $db = null
      * @return   int
      **/
-    public function GetItemDataField($field, $itemid, $owner_guid, $use_item_guid = 0, $db = null) {
+    public static function GetItemDataField($field, $itemid, $owner_guid, $use_item_guid = 0, $db = null) {
         $dataField = $field + 1;
         if($db == null) {
             $db = Armory::$cDB;
@@ -1247,7 +1243,7 @@ Class Items {
      * @param    array $data = false
      * @return   mixed
      **/
-    public function GetItemSubTypeInfo($itemID, $tooltip = false, $data = false) {
+    public static function GetItemSubTypeInfo($itemID, $tooltip = false, $data = false) {
         if($data) {
             $itemclassInfo = array('class' => $data['class'], 'subclass' => $data['subclass']);
         }
@@ -1329,7 +1325,7 @@ Class Items {
      * @param    int $item_guid
      * @return   array
      **/
-    public function GetRandomPropertiesData($item_entry, $owner_guid, $item_guid = 0, $rIdOnly = false, $serverType = 1, $item = null, $item_data = null) {
+    public static function GetRandomPropertiesData($item_entry, $owner_guid, $item_guid = 0, $rIdOnly = false, $serverType = 1, $item = null, $item_data = null) {
         // I have no idea how it works but it works :D
         // Do not touch anything in this method (at least until somebody will explain me what the fuck am I did here).
         $enchId = 0;
@@ -2559,7 +2555,7 @@ Class Items {
         return Armory::$wDB->selectCell("SELECT 1 FROM `npc_vendor` WHERE `item`=%d LIMIT 1", $itemID);
     }
 
-    public function GenerateEnchantmentSpellData($spellID) {
+    public static function GenerateEnchantmentSpellData($spellID) {
         if(Armory::GetLocale() == 'en_gb' || Armory::GetLocale() == 'zh_cn' || Armory::GetLocale() == 'ru_ru') {
             $tmp_locale = Armory::GetLocale();
         }
@@ -2592,15 +2588,19 @@ Class Items {
      * @param    string $type = null
      * @return   int
      **/
-    public function GetItemTypeInfo($key, $row = 'type', $type = null) {
+    public static function GetItemTypeInfo($key, $row = 'type', $type = null) {
         if(($key == 'all' && $type == null) || (!in_array($row, array('type', 'subtype')))) {
             return -1;
         }
         $info = Armory::$aDB->selectCell("SELECT `%s` FROM `ARMORYDBPREFIX_item_sources` WHERE `key`='%s' LIMIT 1", $row, $key);
-        if(!$info) {
-            $info = Armory::$aDB->selectCell("SELECT `%s` FROM `ARMORYDBPREFIX_item_sources` WHERE `key`='%s' LIMIT 1", $row, $type);
+        // Note: 0 is a valid class/subclass (e.g. consumables), so only
+        // fall back when the key was not found at all.
+        if($info === null || $info === false || $info === '') {
+            $info = ($type !== null)
+                ? Armory::$aDB->selectCell("SELECT `%s` FROM `ARMORYDBPREFIX_item_sources` WHERE `key`='%s' LIMIT 1", $row, $type)
+                : null;
         }
-        return $info;
+        return ($info === null || $info === false || $info === '') ? -1 : $info;
     }
 
     /**
@@ -2612,7 +2612,7 @@ Class Items {
      * @param    string $type = '>'
      * @param    string $mode = 'AND'
      **/
-    public function GetItemModsByClassType($classType, $value, $type = '>', $mode = 'AND') {
+    public static function GetItemModsByClassType($classType, $value, $type = '>', $mode = 'AND') {
         $roles = array(
             'tank' => array(
                 ITEM_MOD_DEFENSE_SKILL_RATING, ITEM_MOD_DODGE_RATING, ITEM_MOD_PARRY_RATING, ITEM_MOD_BLOCK_RATING
@@ -2661,7 +2661,7 @@ Class Items {
      * @param    string $slotName
      * @return   int
      **/
-    public function GetInventoryTypeBySlotName($slotName) {
+    public static function GetInventoryTypeBySlotName($slotName) {
         switch($slotName) {
             case 'head':
                 $slot_id = INV_TYPE_HEAD;
@@ -2732,7 +2732,7 @@ Class Items {
      * @param    string $mode
      * @param    int    $value
      **/
-    public function GetItemModsByOpt($opt, $mode, $value) {
+    public static function GetItemModsByOpt($opt, $mode, $value) {
         $data = false;
         switch($opt) {
             case 'strength':
@@ -2865,7 +2865,7 @@ Class Items {
      * @param    string $type
      * @param    int $value
      **/
-    private function GenerateQueryByItemOpt($mod, $type, $value) {
+    private static function GenerateQueryByItemOpt($mod, $type, $value) {
         $query = '(';
         for($i = 0; $i < 10; $i++) {
             if($i) {

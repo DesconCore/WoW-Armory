@@ -671,7 +671,7 @@ define('INV_TYPE_HEAD', 1);
 define('INV_TYPE_NECK', 2);
 define('INV_TYPE_SHOULDER', 3);
 define('INV_TYPE_SHIRT', 4);
-define('INV_TYPE_CHEST', 4);
+define('INV_TYPE_CHEST', 5);
 define('INV_TYPE_WAIST', 6);
 define('INV_TYPE_LEGS', 7);
 define('INV_TYPE_FEET', 8);

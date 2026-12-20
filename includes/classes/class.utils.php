@@ -1240,7 +1240,7 @@ Class Utils {
      * @param    string $text.
      * @return   string
      **/
-    public function ValidateSpellText($text) {
+    public static function ValidateSpellText($text) {
         $letter = array("'",'"'     ,"<"   ,">"   ,">"   ,"\r","\n"  , "\n"    , "\n"   );
         $values = array("`",'&quot;',"&lt;","&gt;","&gt;",""  ,"<br>", "<br />", "<br/>");
         return str_replace($letter, $values, $text);
@@ -1271,6 +1271,7 @@ Class Utils {
         else {
             $preferLocale = $strings_array['en_gb'];
         }
+        $seconds = (int) $seconds;
         $text = null;
         if($seconds >=24*3600) {
             $text .= intval($seconds / (24 * 3600)) . ' ' . $preferLocale[0];
@@ -1451,7 +1452,7 @@ Class Utils {
      * @param    string $instance_key
      * @return   array
      **/
-    public function GetDungeonId($instance_key) {
+    public static function GetDungeonId($instance_key) {
         return Armory::$aDB->selectCell("SELECT `id` FROM `ARMORYDBPREFIX_instance_template` WHERE `key`='%s' LIMIT 1", $instance_key);
     }
 
@@ -1462,7 +1463,7 @@ Class Utils {
      * @param    string $instance_key
      * @return   array
      **/
-    public function GetDungeonData($instance_key) {
+    public static function GetDungeonData($instance_key) {
         return Armory::$aDB->selectRow("SELECT `id`, `name_%s` AS `name`, `is_heroic`, `key`, `difficulty` FROM `ARMORYDBPREFIX_instance_template` WHERE `key`='%s'", Armory::GetLocale(), $instance_key);
     }
 
@@ -1780,7 +1781,7 @@ Class Utils {
      * @param    int $classId
      * @return   int
      **/
-    public function GetClassBitMaskByClassId($classId) {
+    public static function GetClassBitMaskByClassId($classId) {
         $mask = 0;
         switch($classId) {
             case CLASS_WARRIOR:
@@ -2019,7 +2020,7 @@ Class Utils {
         return true;
     }
 
-    public function GetAllowableArmorTypesForClass($class, $search = false) {
+    public static function GetAllowableArmorTypesForClass($class, $search = false) {
         $allowable_armor_types = null;
         switch($class) {
             case CLASS_PRIEST:
@@ -2042,7 +2043,7 @@ Class Utils {
         return $allowable_armor_types;
     }
 
-    public function GetAllowableWeaponTypesForClass($class, $search = false) {
+    public static function GetAllowableWeaponTypesForClass($class, $search = false) {
         $allowable_weapon_types = null;
         switch($class) {
             case CLASS_WARRIOR:

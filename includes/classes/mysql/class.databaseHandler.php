@@ -108,19 +108,15 @@ abstract class mainDb
             Armory::Log()->writeError('%s : source must have array type!', __METHOD__);
             return null;
         }
-        $returnString = null;
-        $count = count($source);
-        for ($i = 0; $i < $count; $i++)
+        // Iterate the values: callers may pass arrays keyed by ID
+        // (e.g. array(5 => 5)), which index-based loops would drop,
+        // producing an empty IN () list.
+        $values = array();
+        foreach ($source as $value)
         {
-            if (!isset($source[$i]))
-                continue;
-
-            if ($i)
-                $returnString .= ", '" . $this->SanitizeString($source[$i]) . "'";
-            else
-                $returnString .= "'" . $this->SanitizeString($source[$i]) . "'";
+            $values[] = "'" . $this->SanitizeString($value) . "'";
         }
-        return $returnString;
+        return implode(', ', $values);
     }
 }
 ?>

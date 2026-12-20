@@ -122,7 +122,7 @@ Class SearchMgr {
         $item_source = self::GetItemSourceArray($items);
         foreach($items as $item) {
             $result_data[$i]['data'] = $item;
-            if(isset($item['displayid'])) {
+            if(isset($item['displayid']) && isset($icons_holder[$item['displayid']])) {
                 $result_data[$i]['data']['icon'] = $icons_holder[$item['displayid']];
             }
             else {
@@ -719,7 +719,7 @@ Class SearchMgr {
                 else {
                     $lastLogin = $accounts_cache[$realm['account']];
                 }
-                $lastLoginTimestamp = strtotime($lastLogin);
+                $lastLoginTimestamp = $lastLogin ? strtotime($lastLogin) : 0;
                 $diff = $currentTimeStamp - $lastLoginTimestamp;
                 if($lastLogin && $diff > 0) {
                     // 1 day is 86400 seconds
@@ -921,7 +921,7 @@ Class SearchMgr {
                 $sql .= sprintf(" (`item_template`.`class`='%d') AND", $type_info);
             }
         }
-        if(isset($this->get_array['usbleBy']) && $this->get_array['usbleBy'] > 0) {
+        if(isset($this->get_array['usbleBy']) && is_numeric($this->get_array['usbleBy']) && $this->get_array['usbleBy'] > 0) {
             $sql .= sprintf(" (`item_template`.`AllowableClass`&%d) AND", Utils::GetClassBitMaskByClassId($this->get_array['usbleBy']));
             if(isset($this->get_array['type']) && $this->get_array['type'] != "glyphs") {
                 if(!isset($this->get_array['subTp']) || $this->get_array['subTp'] == 'all') {
