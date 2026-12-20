@@ -102,7 +102,7 @@
 												<p><span><xsl:value-of select="$loc/strs/itemInfo/str[@id='armory.item-info.dropsfrom']"/></span><br />
 												<strong>
 													<xsl:choose>
-														<xsl:when test="dropCreatures/creature[1]/@url">
+														<xsl:when test="dropCreatures/creature[1]/@url != ''">
 															<a href="search.xml?searchType=items&amp;{dropCreatures/creature[1]/@url}"><xsl:value-of select="dropCreatures/creature[1]/@name" /></a>
 														</xsl:when>
 														<xsl:otherwise>
@@ -116,7 +116,7 @@
 												<p><span><xsl:value-of select="$loc/strs/itemInfo/str[@id='armory.item-info.contained']"/></span><br />
 													<strong>
 														<xsl:choose>
-															<xsl:when test="containerObjects/object[1]/@url">
+															<xsl:when test="containerObjects/object[1]/@url != ''">
 																<a href="search.xml?searchType=items&amp;{containerObjects/object[1]/@url}"><xsl:value-of select="containerObjects/object[1]/@name" /></a>
 															</xsl:when>
 															<xsl:otherwise>
@@ -325,7 +325,7 @@
 							<td>
 								<q><span><i>
 									<xsl:choose>
-										<xsl:when test="@url"><a href="search.xml?searchType=items&amp;{@url}"><xsl:value-of select="@name" /></a></xsl:when>
+										<xsl:when test="@url != ''"><a href="search.xml?searchType=items&amp;{@url}"><xsl:value-of select="@name" /></a></xsl:when>
 										<xsl:otherwise><xsl:value-of select="@name" /></xsl:otherwise>
 									</xsl:choose>
 								</i></span></q>
@@ -333,7 +333,7 @@
 							<td>
 								<q>
 								<xsl:choose>
-									<xsl:when test="@areaUrl"><a href="search.xml?searchType=items&amp;{@areaUrl}"><xsl:value-of select="@area" /><xsl:if test="@heroic"><xsl:value-of select="$loc/strs/itemInfo/str[@id='armory.item-info.heroic']"/></xsl:if></a></xsl:when>
+									<xsl:when test="@areaUrl != ''"><a href="search.xml?searchType=items&amp;{@areaUrl}"><xsl:value-of select="@area" /><xsl:if test="@heroic"><xsl:value-of select="$loc/strs/itemInfo/str[@id='armory.item-info.heroic']"/></xsl:if></a></xsl:when>
 									<xsl:otherwise><xsl:value-of select="@area" /></xsl:otherwise>
 								</xsl:choose>
 								</q>
@@ -640,7 +640,7 @@
 					<tr>
 						<td><q><span><i class="mobName">
 							<xsl:choose>
-								<xsl:when test="@url"><a href="search.xml?searchType=items&amp;{@url}"><xsl:value-of select="@name" /></a></xsl:when>
+								<xsl:when test="@url != ''"><a href="search.xml?searchType=items&amp;{@url}"><xsl:value-of select="@name" /></a></xsl:when>
 								<xsl:otherwise><xsl:value-of select="@name" /></xsl:otherwise>
 							</xsl:choose>
 						</i></span></q></td>
@@ -657,7 +657,7 @@
 						<td align="center">
 							<q>
 								<xsl:choose>
-									<xsl:when test="@areaUrl"><a href="search.xml?searchType=items&amp;{@areaUrl}"><xsl:value-of select="@area" /><xsl:if test="@heroic"><xsl:value-of select="$loc/strs/itemInfo/str[@id='armory.item-info.heroic']"/></xsl:if></a></xsl:when>
+									<xsl:when test="@areaUrl != ''"><a href="search.xml?searchType=items&amp;{@areaUrl}"><xsl:value-of select="@area" /><xsl:if test="@heroic"><xsl:value-of select="$loc/strs/itemInfo/str[@id='armory.item-info.heroic']"/></xsl:if></a></xsl:when>
 									<xsl:otherwise><xsl:value-of select="@area" /><xsl:if test="@heroic"><xsl:value-of select="$loc/strs/itemInfo/str[@id='armory.item-info.heroic']"/></xsl:if></xsl:otherwise>
 								</xsl:choose>
 							</q>

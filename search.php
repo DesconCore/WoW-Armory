@@ -63,6 +63,16 @@ if(isset($_GET['source'])) {
     $advancedItemsSearch = true;
     $search->get_array = $_GET;
 }
+// Item search without any filter (e.g. an old or hand-typed
+// search.xml?searchType=items link) opens the unfiltered advanced
+// item listing instead of the error page.
+if(!isset($_GET['searchQuery']) && !isset($_GET['source']) && !isset($_GET['pi']) && !isset($_GET['rrt'])
+    && isset($_GET['searchType']) && $_GET['searchType'] == 'items') {
+    $_GET['source'] = 'all';
+    $_GET['type'] = 'all';
+    $advancedItemsSearch = true;
+    $search->get_array = $_GET;
+}
 if(isset($_GET['pi']) && is_numeric($_GET['pi']) && $_GET['pi'] > 0) {
     $findGearUpgrade = true;
     $itemID = (int) $_GET['pi'];
