@@ -82,8 +82,9 @@ foreach($team_info['emblem'] as $emblem_key => $emblem_value) {
 }
 $xml->XMLWriter()->endElement();  //emblem
 $xml->XMLWriter()->endElement(); //arenaTeam
-$xml->XMLWriter()->startElement('games');
 $games_chart = $arenateams->BuildGameChart();
+$xml->XMLWriter()->startElement('games');
+$xml->XMLWriter()->writeAttribute('historyAvailable', $arenateams->MatchHistoryAvailable() ? 'true' : 'false');
 if(is_array($games_chart)) {
     foreach($games_chart as $games) {
         $xml->XMLWriter()->startElement('game');

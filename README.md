@@ -30,8 +30,20 @@ reputation, guilds, arena teams and ladders, items and search.
 > the sheet, enable stat saving in `worldserver.conf`, e.g.
 > `PlayerSave.Stats.MinLevel = 1` and
 > `PlayerSave.Stats.SaveOnlyOnLogout = 1`, so the core writes
-> `character_stats` when a player logs out. Expect rough edges
-> while the revival continues.
+> `character_stats` when a player logs out. Step 4 did the same
+> for the character feed and the arena history pages: without a
+> patched core, the feed is built from the achievement dates in
+> `character_achievement` (loot and boss-kill events have no
+> reliable date in the standard tables, so they only appear with
+> the patched-core `character_feed_log` table, which still takes
+> priority when present), and the arena match-history graph /
+> opposing-teams pages show the team's current rating and
+> season/week record instead of breaking. Match-by-match arena
+> history is simply not recorded by stock AzerothCore, so the
+> graph, the opposing-teams report and single-match pages still
+> need a patched core (or a module) that fills
+> `armory_game_chart`. Expect rough edges while the revival
+> continues.
 
 ## Requirements
 

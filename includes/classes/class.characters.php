@@ -2964,22 +2964,51 @@ Class Characters {
         if($this->feed_data) {
             return true;
         }
+        // Prefer the patched-core feed table when it exists and has rows
+        // for this character (it also records loot and boss kills).
+        // Stock AzerothCore does not provide it, so fall back to the
+        // achievement dates the core itself stores instead of failing:
+        // loot/boss events have no honest date source in the standard
+        // tables, so the fallback feed contains achievements only.
+        $this->db->SkipNextError();
         $this->feed_data = $this->db->select("SELECT * FROM `character_feed_log` WHERE `guid` = %d AND `date` > 0 ORDER BY `date` DESC", $this->GetGUID());
         if(!$this->feed_data) {
-            Armory::Log()->writeLog('%s : unable to load feed data for character %s (GUID: %d).', __METHOD__, $this->GetName(), $this->GetGUID());
-            return false;
+            $achievements = $this->db->select("SELECT `achievement`, `date` FROM `character_achievement` WHERE `guid` = %d AND `date` > 0 ORDER BY `date` DESC LIMIT 50", $this->GetGUID());
+            $this->feed_data = array();
+            if(is_array($achievements)) {
+                foreach($achievements as $achievement) {
+                    $this->feed_data[] = array(
+                        'guid'       => $this->GetGUID(),
+                        'type'       => TYPE_ACHIEVEMENT_FEED,
+                        'data'       => $achievement['achievement'],
+                        'date'       => $achievement['date'],
+                        'counter'    => 0,
+                        'difficulty' => 0
+                    );
+                }
+            }
+            if(!$this->feed_data) {
+                Armory::Log()->writeLog('%s : no feed data for character %s (GUID: %d).', __METHOD__, $this->GetName(), $this->GetGUID());
+                return false;
+            }
         }
         $count = count($this->feed_data);
         for($i = 0; $i < $count; $i++) {
             if($this->feed_data[$i]['type'] == TYPE_ACHIEVEMENT_FEED) {
-                $this->feed_data[$i]['date'] = $this->GetAchievementMgr()->GetAchievementDate($this->feed_data[$i]['data'], true);
+                $achievement_date = $this->GetAchievementMgr()->GetAchievementDate($this->feed_data[$i]['data'], true);
+                if($achievement_date) {
+                    $this->feed_data[$i]['date'] = $achievement_date;
+                }
             }
         }
         return true;
     }
 
     /**
-     * Returns info about last character activity. Requires MaNGOS/Trinity core patch (tools/character_feed)!
+     * Returns info about last character activity. With a patched core
+     * the feed comes from character_feed_log (achievements, loot, boss
+     * kills); on stock AzerothCore it is built from the achievement
+     * dates in character_achievement (see LoadFeedData()).
      * bool $full used only in character-feed.php
      * @category Characters class
      * @access   public
@@ -2993,8 +3022,9 @@ Class Characters {
             return false;
         }
         if(!$this->feed_data) {
-            // Must be loaded from Character::BuildCharacter()
-            return false;
+            // No feed events (or feed was not loaded in
+            // Character::BuildCharacter()): an empty feed, not an error.
+            return array();
         }
         $limit = ($full == true) ? 50 : 10;
         $currently_added = 0;
@@ -3023,7 +3053,7 @@ Class Characters {
             $feed_data[$i]['hard_data'] = $event_data;
             if(date('d.m.Y') == $date_string) {
                 $sort = 'today';
-                $diff = time() - $event_date;
+                $diff = max(0, time() - $event_date);
                 if(Armory::GetLocale() == 'ru_ru') {
                     $periods = array('сек.', 'мин.', 'ч.');
                     $ago_str = 'назад';

@@ -492,9 +492,27 @@ Class Arenateams {
      * @access   public
      * @return   array
      **/
+    /**
+     * Checks whether match-by-match arena history is available.
+     * Stock AzerothCore does not record individual arena matches;
+     * the armory_game_chart table only exists with a patched core
+     * (or a module that fills it). Without it, the chart/opposing
+     * pages show the team's current stats instead of a history.
+     * @category Arenateams class
+     * @access   public
+     * @return   bool
+     **/
+    public function MatchHistoryAvailable() {
+        return (bool) Armory::$cDB->selectCell("SELECT 1 FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = 'armory_game_chart' LIMIT 1");
+    }
+
     public function GetGameInfo() {
         if(!$this->gameid || $this->gameid === 0) {
             Armory::Log()->writeError('%s : gameid not provided', __METHOD__);
+            return false;
+        }
+        if(!$this->MatchHistoryAvailable()) {
+            // No per-match history on stock AzerothCore.
             return false;
         }
         $game_info = Armory::$cDB->select("
@@ -604,14 +622,19 @@ Class Arenateams {
             Armory::Log()->writeError('%s : arenateamid was not provided', __METHOD__);
             return false;
         }
+        if(!$this->MatchHistoryAvailable()) {
+            // Stock AzerothCore: no per-match history to chart. The
+            // page shows the team's current rating/record instead.
+            return array();
+        }
         $game_ids = Armory::$cDB->select("SELECT DISTINCT `gameid` FROM `armory_game_chart` WHERE `teamid`=%d", $this->arenateamid);
         if(!$game_ids) {
             Armory::Log()->writeLog('%s : unable to find any game for teamId %d', __METHOD__, $this->arenateamid);
-            return false;
+            return array();
         }
         if(count($game_ids) < 2) {
             Armory::Log()->writeLog('%s : arenateamid %d has less than 2 matches played. Showing results has been disabled to prevent browser crash.', __METHOD__, $this->arenateamid);
-            return false;
+            return array();
         }
         $all_games = array();
         $counter = count($game_ids);
@@ -630,7 +653,7 @@ Class Arenateams {
 			", $this->arenateamid, $this->arenateamid, $this->arenateamid, $all_games, $this->arenateamid);
         if(!$game_chart) {
             Armory::Log()->writeError('%s : game_ids were fetched from DB, but script was unable to get data for these matches from characters DB (arenateamid:%d)', __METHOD__, $this->arenateamid);
-            return false;
+            return array();
         }
         $chart_data = array();
         foreach($game_chart as $team) {
@@ -661,10 +684,14 @@ Class Arenateams {
             Armory::Log()->writeError('%s : arenateamid not provided', __METHOD__);
             return false;
         }
+        if(!$this->MatchHistoryAvailable()) {
+            // Stock AzerothCore: opponents per match are not recorded.
+            return array();
+        }
         $game_ids = Armory::$cDB->select("SELECT DISTINCT `gameid` FROM `armory_game_chart` WHERE `teamid`=%d", $this->arenateamid);
         if(!$game_ids) {
             Armory::Log()->writeLog('%s : unable to find any game for teamId %d', __METHOD__, $this->arenateamid);
-            return false;
+            return array();
         }
         $all_games = array();
         $counter = count($game_ids);
@@ -685,7 +712,7 @@ Class Arenateams {
         GROUP BY `armory_game_chart`.`gameid`", $all_games, $this->arenateamid);
         if(!$game_chart) {
             Armory::Log()->writeError('%s : game_ids were fetched from DB, but script was unable to get data for these matches from characters DB (arenateamid:%d)', __METHOD__, $this->arenateamid);
-            return false;
+            return array();
         }
         $chart_data = array();
         foreach($game_chart as $team) {

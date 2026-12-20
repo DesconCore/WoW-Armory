@@ -87,6 +87,16 @@
 		<xsl:when test="not(/page/gameListingChart/games/game)">
 			<div id="graphNone">
 				<xsl:value-of select="$loc/strs/arenaReport/str[@id='nogames']"/>
+				<xsl:if test="/page/gameListingChart/games/@historyAvailable = 'false'">
+					<br /><br />
+					Match-by-match history is not recorded by a stock AzerothCore server, so there is no rating graph to draw. It requires a patched core (or a module) that fills the armory_game_chart table.
+					<br /><br />
+					Current rating: <xsl:value-of select="/page/gameListingChart/arenaTeam/@rating" />
+					<br />
+					Season: <xsl:value-of select="/page/gameListingChart/arenaTeam/@seasonGamesWon" /> wins / <xsl:value-of select="/page/gameListingChart/arenaTeam/@seasonGamesPlayed" /> games
+					<br />
+					This week: <xsl:value-of select="/page/gameListingChart/arenaTeam/@gamesWon" /> wins / <xsl:value-of select="/page/gameListingChart/arenaTeam/@gamesPlayed" /> games
+				</xsl:if>
 			</div>
 		</xsl:when>
 		<xsl:otherwise>

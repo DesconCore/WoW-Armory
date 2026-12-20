@@ -72,6 +72,7 @@ $xml->XMLWriter()->writeAttribute('requestUrl', 'arena-team-report-opposing-team
 $arenateams->InitTeam();
 $team_info = $arenateams->GetArenaTeamInfo();
 $xml->XMLWriter()->startElement('arenaGameOpposingTeamsReport');
+$xml->XMLWriter()->writeAttribute('historyAvailable', $arenateams->MatchHistoryAvailable() ? 'true' : 'false');
 $xml->XMLWriter()->startElement('arenaTeam');
 foreach($team_info['data'] as $team_key => $team_value) {
     $xml->XMLWriter()->writeAttribute($team_key, $team_value);
