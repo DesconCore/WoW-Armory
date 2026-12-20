@@ -868,6 +868,9 @@ Class Items {
      * @return   array
      **/
     public function SpellReplace($spell, $text) {
+        if(!is_array($spell) || $text === null || $text === '') {
+            return (string) $text;
+        }
         $letter = array('${','}');
         $values = array( '[',']');
         $text = str_replace($letter, $values, $text);
@@ -947,6 +950,10 @@ Class Items {
      * @return   array
      **/
     public function GetSpellData($spell) {
+        if(!is_array($spell)) {
+            // Unknown spell (not in the armory database): no values to fill in.
+            return array();
+        }
         // Basepoints
         $s1 = abs($spell['EffectBasePoints_1'] + $spell['EffectBaseDice_1']);
         $s2 = abs($spell['EffectBasePoints_2'] + $spell['EffectBaseDice_2']);
@@ -966,10 +973,11 @@ Class Items {
                 $d = $spell_duration['duration_1']/1000;
             }
         }
-        // Tick duration
+        // Tick duration (each effect uses its own amplitude; a missing one
+        // must not become a zero divisor below)
         $t1 = $spell['EffectAmplitude_1'] ? $spell['EffectAmplitude_1'] / 1000 : 5;
-        $t2 = $spell['EffectAmplitude_1'] ? $spell['EffectAmplitude_2'] / 1000 : 5;
-        $t3 = $spell['EffectAmplitude_1'] ? $spell['EffectAmplitude_3'] / 1000 : 5;
+        $t2 = $spell['EffectAmplitude_2'] ? $spell['EffectAmplitude_2'] / 1000 : 5;
+        $t3 = $spell['EffectAmplitude_3'] ? $spell['EffectAmplitude_3'] / 1000 : 5;
 
         // Points per tick
         $o1 = @intval($s1 * $d / $t1);
