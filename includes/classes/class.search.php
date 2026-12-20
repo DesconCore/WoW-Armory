@@ -417,7 +417,8 @@ Class SearchMgr {
         }
         $items_query = Armory::$wDB->select($global_sql_query);
         if(!$items_query) {
-            Armory::Log()->writeError('%s : unable to execute SQL query "%s"', __METHOD__, $global_sql_query);
+            // No items matched the filters: a normal empty result, not an
+            // error. Real SQL failures are already logged by the DB client.
             unset($global_sql_query);
             return false;
         }
@@ -627,7 +628,8 @@ Class SearchMgr {
 
     public function PerformCharactersSearch($num = false) {
         if(!$this->searchQuery) {
-            Armory::Log()->writeLog('%s : searchQuery not defined', __METHOD__);
+            // Advanced item searches have no search query; that is a normal
+            // state, not an error (same guard as guilds/arena teams).
             return false;
         }
         $currentTimeStamp = time();
@@ -749,7 +751,8 @@ Class SearchMgr {
 
     public function IsExtendedCost() {
         if(!isset($this->get_array['dungeon'])) {
-            Armory::Log()->writeError('%s is for `dungeon` cases only!', __METHOD__);
+            // Not a dungeon search (e.g. PvP vendors): simply not an
+            // extended-cost case, not an error.
             return false;
         }
         $key = $this->get_array['dungeon'];
@@ -861,7 +864,7 @@ Class SearchMgr {
         `item_template`.`flags`,
         `item_template`.`duration`";
         if($this->get_array['source'] == 'dungeon' || $this->get_array['source'] == 'pvpAlliance' || $this->get_array['source'] == 'pvpHorde') {
-            if(self::IsExtendedCost() == false && $this->get_array['source'] == 'dungeon') {
+            if($this->get_array['source'] == 'dungeon' && self::IsExtendedCost() == false) {
                 $sql .= ",
                 `creature_loot_template`.`entry`,
                 `creature_loot_template`.`item`,
@@ -1069,8 +1072,9 @@ Class SearchMgr {
         LEFT JOIN `ARMORYDBPREFIX_instance_template` AS `ARMORYDBPREFIX_instance_template` ON `ARMORYDBPREFIX_instance_template`.`key`=`ARMORYDBPREFIX_source`.`areaKey`
         WHERE `ARMORYDBPREFIX_source`.`item` IN (%s)", Armory::GetLocale(), $result_ids);
         if(!$data) {
-            Armory::Log()->writeError('%s : unable to get item sources from DB!', __METHOD__);
-            return false;
+            // Items without a source row (e.g. custom items) are normal;
+            // callers already fall back to sourceType.none/vendor.
+            return array();
         }
         $sources_result = array();
         foreach($data as $entry) {
