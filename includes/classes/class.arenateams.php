@@ -487,117 +487,20 @@ Class Arenateams {
     }
 
     /**
-     * Generates game info (by ID (this->gameid))
-     * @category Arenateams class
-     * @access   public
-     * @return   array
-     **/
-    /**
-     * Checks whether match-by-match arena history is available.
-     * Stock AzerothCore does not record individual arena matches;
-     * the armory_game_chart table only exists with a patched core
-     * (or a module that fills it). Without it, the chart/opposing
-     * pages show the team's current stats instead of a history.
+     * Match-by-match arena history is not recorded by AzerothCore,
+     * so the chart/opposing pages always show the team's current
+     * stats with a notice, and a single match page is not found.
      * @category Arenateams class
      * @access   public
      * @return   bool
      **/
     public function MatchHistoryAvailable() {
-        return (bool) Armory::$cDB->selectCell("SELECT 1 FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = 'armory_game_chart' LIMIT 1");
+        return false;
     }
 
     public function GetGameInfo() {
-        if(!$this->gameid || $this->gameid === 0) {
-            Armory::Log()->writeError('%s : gameid not provided', __METHOD__);
-            return false;
-        }
-        if(!$this->MatchHistoryAvailable()) {
-            // No per-match history on stock AzerothCore.
-            return false;
-        }
-        $game_info = Armory::$cDB->select("
-        SELECT
-        `armory_game_chart`.`teamid`,
-        `armory_game_chart`.`guid`,
-        `armory_game_chart`.`changeType`,
-        `armory_game_chart`.`ratingChange`,
-        `armory_game_chart`.`teamRating`,
-        `armory_game_chart`.`damageDone`,
-        `armory_game_chart`.`deaths`,
-        `armory_game_chart`.`healingDone`,
-        `armory_game_chart`.`damageTaken`,
-        `armory_game_chart`.`healingTaken`,
-        `armory_game_chart`.`killingBlows`,
-        `armory_game_chart`.`mapId`,
-        `armory_game_chart`.`start` as `matchLength`,
-        `armory_game_chart`.`date` as `end`,
-        `characters`.`race` AS `raceId`,
-        `characters`.`class` AS `classId`,
-        `characters`.`gender` AS `genderId`,
-        `characters`.`name` AS `characterName`,
-        `arena_team`.`BackgroundColor` AS `emblemBackground`,
-        `arena_team`.`BorderColor` AS `emblemBorderColor`,
-        `arena_team`.`BorderStyle` AS `emblemBorderStyle`,
-        `arena_team`.`EmblemColor` AS `emblemIconColor`,
-        `arena_team`.`EmblemStyle` AS `emblemIconStyle`,
-        `arena_team`.`type`,
-        `arena_team`.`name`
-        FROM `armory_game_chart` AS `armory_game_chart`
-        LEFT JOIN `characters` AS `characters` ON `characters`.`guid`=`armory_game_chart`.`guid`
-        LEFT JOIN `arena_team` AS `arena_team` ON `arena_team`.`arenateamid`=`armory_game_chart`.`teamid`
-        WHERE `armory_game_chart`.`gameid`=%d", $this->gameid);
-        if(!$game_info) {
-            Armory::Log()->writeError('%s : unable to get data from characters DB for gameID %d', __METHOD__, $this->gameid);
-            return false;
-        }
-		$game_info[0]['end'] = strtotime($game_info[0]['end'])*1000;
-		$game_info[0]['start'] = $game_info[0]['end'] - $game_info[0]['matchLength'];
-        $chart_teams = array();
-        $chart_teams['gameData'] = array(
-            'battleGroup' => Armory::$armoryconfig['defaultBGName'],
-            'id' => $this->gameid,
-            'map' => Armory::$aDB->selectCell("SELECT `name_%s` FROM `ARMORYDBPREFIX_maps` WHERE `id`=%d LIMIT 1", Armory::GetLocale(), $game_info[0]['mapId']),
-            'start' => $game_info[0]['start'],
-			'matchStartTime' => $game_info[0]['start'],
-			'matchLength' => $game_info[0]['matchLength'],
-			'realmOffset' => 8*3600*1000,
-            'teamSize' => $game_info[0]['type']
-        );
-        foreach($game_info as $team_member) {
-            $temp_id = $team_member['teamid'];
-            if(!isset($chart_teams[$temp_id])) {
-                $chart_teams[$temp_id] = array();
-                $chart_teams[$temp_id]['teamData'] = array(
-                    'deleted' => ($this->TeamExists($temp_id)) ? 'false' : 'true',
-                    'emblemBackground' => $team_member['emblemBackground'],
-                    'emblemBorderColor' => $team_member['emblemBorderColor'],
-                    'emblemBorderStyle' => $team_member['emblemBorderStyle'],
-                    'emblemIconColor' => $team_member['emblemIconColor'],
-                    'emblemIconStyle' => $team_member['emblemIconStyle'],
-                    'name' => $team_member['name'],
-                    'ratingDelta' => ($team_member['changeType'] == 1) ? $team_member['ratingChange'] : '-' . $team_member['ratingChange'],
-                    'ratingNew' => ($team_member['changeType'] == 1) ? $team_member['teamRating']+$team_member['ratingChange'] : $team_member['teamRating'] - $team_member['ratingChange'],
-                    'realm' => Armory::$currentRealmInfo['name'],
-                    'result' => ($team_member['changeType'] == 1) ? 'win' : 'loss',
-                    'teamUrl' => sprintf('r=%s&ts=%d&t=%s', urlencode(Armory::$currentRealmInfo['name']), $team_member['type'], urlencode($team_member['name']))
-                );
-            }
-            $chart_teams[$temp_id]['members'][] = array(
-                'characterName' => $team_member['characterName'],
-                'classId' => $team_member['classId'],
-                'damageDone' => $team_member['damageDone'],
-                'damageTaken' => $team_member['damageTaken'],
-                'deleted' => 'false',
-                'died' => ($team_member['deaths'] == 0) ? 'false' : 'true',
-                'genderId' => $team_member['genderId'],
-                'healingDone' => $team_member['healingDone'],
-                'healingTaken' => $team_member['healingTaken'],
-                'killingBlows' => $team_member['killingBlows'],
-                'raceId' => $team_member['raceId'],
-                'url' => sprintf('r=%s&cn=%s', urlencode(Armory::$currentRealmInfo['name']), urlencode($team_member['characterName']))
-            );
-        }
-        return $chart_teams;
+        // No per-match history is recorded by the core.
+        return false;
     }
 
     /**
@@ -612,143 +515,26 @@ Class Arenateams {
     }
 
     /**
-     * Builds game list for current arena team
+     * Builds game list for current arena team. There is no
+     * per-match history to chart; the page shows the team's
+     * current rating/record instead.
      * @category Arenateams class
      * @access   public
      * @return   array
      **/
     public function BuildGameChart() {
-        if(!$this->arenateamid) {
-            Armory::Log()->writeError('%s : arenateamid was not provided', __METHOD__);
-            return false;
-        }
-        if(!$this->MatchHistoryAvailable()) {
-            // Stock AzerothCore: no per-match history to chart. The
-            // page shows the team's current rating/record instead.
-            return array();
-        }
-        $game_ids = Armory::$cDB->select("SELECT DISTINCT `gameid` FROM `armory_game_chart` WHERE `teamid`=%d", $this->arenateamid);
-        if(!$game_ids) {
-            Armory::Log()->writeLog('%s : unable to find any game for teamId %d', __METHOD__, $this->arenateamid);
-            return array();
-        }
-        if(count($game_ids) < 2) {
-            Armory::Log()->writeLog('%s : arenateamid %d has less than 2 matches played. Showing results has been disabled to prevent browser crash.', __METHOD__, $this->arenateamid);
-            return array();
-        }
-        $all_games = array();
-        $counter = count($game_ids);
-        foreach($game_ids as $game) {
-            $all_games[] = $game['gameid'];
-        }
-        $game_chart = Armory::$cDB->select("
-			SELECT
-			`gameid`, `teamid`, `start`, `date`, `guid`, `arena_team`.`name`, `arena_team`.`type`,
-			(SELECT b.`teamRating` FROM `armory_game_chart` b WHERE b.`gameid` = `armory_game_chart`.`gameid`  AND `teamid` = %d LIMIT 1) AS `teamRating`,
-			(SELECT b.`changeType` FROM `armory_game_chart` b WHERE b.`gameid` = `armory_game_chart`.`gameid`  AND `teamid` = %d LIMIT 1) AS `changeType`,
-			(SELECT b.`ratingChange` FROM `armory_game_chart` b WHERE b.`gameid` = `armory_game_chart`.`gameid`  AND `teamid` = %d LIMIT 1) AS `ratingChange`
-			FROM `armory_game_chart` AS `armory_game_chart`
-			LEFT JOIN `arena_team` AS `arena_team` ON `arena_team`.`arenateamid`=`armory_game_chart`.`teamid`
-			WHERE `armory_game_chart`.`gameid` IN (%s)  AND `armory_game_chart`.`teamid` <> %d;
-			", $this->arenateamid, $this->arenateamid, $this->arenateamid, $all_games, $this->arenateamid);
-        if(!$game_chart) {
-            Armory::Log()->writeError('%s : game_ids were fetched from DB, but script was unable to get data for these matches from characters DB (arenateamid:%d)', __METHOD__, $this->arenateamid);
-            return array();
-        }
-        $chart_data = array();
-        foreach($game_chart as $team) {
-            if(!isset($chart_data[$team['gameid']])) { // Do not add same games more than 1 time
-                $chart_data[$team['gameid']] = array(
-                    'deleted' => ($this->TeamExists($team['teamid'])) ? 'false' : 'true',
-                    'id' => $team['gameid'],
-                    'ot' => $team['name'],
-                    'r' => ($team['changeType'] == 1) ? $team['teamRating'] + $team['ratingChange'] : $team['teamRating']-$team['ratingChange'],
-                    'realmOffset' => 8*3600*1000, // hardcoded
-					//'gtime' => strtotime($team['date'])*1000,
-					'st' => strtotime($team['date'])*1000 - $team['start'],
-                    'teamUrl' => sprintf('r=%s&ts=%d&t=%s', urlencode(Armory::$currentRealmInfo['name']), $team['type'], urlencode($team['name']))
-                );
-            }
-        }
-        return $chart_data;
+        return array();
     }
 
     /**
-     * Build opponents list for current arena team
+     * Build opponents list for current arena team. Opponents per
+     * match are not recorded by the core.
      * @category Arenateams class
      * @access   public
      * @return   array
      **/
     public function BuildOpposingTeamList() {
-        if(!$this->arenateamid) {
-            Armory::Log()->writeError('%s : arenateamid not provided', __METHOD__);
-            return false;
-        }
-        if(!$this->MatchHistoryAvailable()) {
-            // Stock AzerothCore: opponents per match are not recorded.
-            return array();
-        }
-        $game_ids = Armory::$cDB->select("SELECT DISTINCT `gameid` FROM `armory_game_chart` WHERE `teamid`=%d", $this->arenateamid);
-        if(!$game_ids) {
-            Armory::Log()->writeLog('%s : unable to find any game for teamId %d', __METHOD__, $this->arenateamid);
-            return array();
-        }
-        $all_games = array();
-        $counter = count($game_ids);
-        foreach($game_ids as $game) {
-            $all_games[] = $game['gameid'];
-        }
-        $game_chart = Armory::$cDB->select("
-        SELECT
-        `armory_game_chart`.`gameid`,
-        `armory_game_chart`.`teamid`,
-        `armory_game_chart`.`guid`,
-        COUNT(`armory_game_chart`.`teamid`) AS `countTeam`,
-        `arena_team`.`name`,
-        `arena_team`.`type`
-        FROM `armory_game_chart` AS `armory_game_chart`
-        LEFT JOIN `arena_team` AS `arena_team` ON `arena_team`.`arenateamid`=`armory_game_chart`.`teamid`
-        WHERE `armory_game_chart`.`gameid` IN (%s) AND `armory_game_chart`.`teamid` <> %d
-        GROUP BY `armory_game_chart`.`gameid`", $all_games, $this->arenateamid);
-        if(!$game_chart) {
-            Armory::Log()->writeError('%s : game_ids were fetched from DB, but script was unable to get data for these matches from characters DB (arenateamid:%d)', __METHOD__, $this->arenateamid);
-            return array();
-        }
-        $chart_data = array();
-        foreach($game_chart as $team) {
-            if(!isset($chart_data[$team['teamid']])) { // Do not add same teams more than 1 time
-                $rating_change = Armory::$cDB->select("SELECT `gameid`, `changeType`, `ratingChange` FROM `armory_game_chart` WHERE `teamid`=%d AND `gameid` IN (%s)", $team['teamid'], $all_games);
-                $rd = 0;
-                if($rating_change) {
-                    $exists = array();
-                    foreach($rating_change as $rCh) {
-                        if(!isset($exists[$rCh['gameid']])) {
-                            if($rCh['changeType'] == 1) {
-                                $rd += $rCh['ratingChange'];
-                            }
-                            else {
-                                $rd -= $rCh['ratingChange'];
-                            }
-                            $exists[$rCh['gameid']] = true;
-                        }
-                    }
-                }
-                $losses = Armory::$cDB->selectCell("SELECT COUNT(distinct(`gameid`)) FROM `armory_game_chart` WHERE `changeType`=1 AND `teamid`='%d' AND `gameid` IN (%s)", $team['teamid'], $all_games);
-				$wins = Armory::$cDB->selectCell("SELECT COUNT(distinct(`gameid`)) FROM `armory_game_chart` WHERE `changeType`=2 AND `teamid`='%d' AND `gameid` IN (%s)", $team['teamid'], $all_games);
-                $chart_data[$team['teamid']] = array(
-                    'deleted'  => ($this->TeamExists($team['teamid'])) ? 'false' : 'true',
-                    'games'    => $losses + $wins,
-                    'losses'   => $losses,
-                    'rd'       => $rd,
-                    'realm'    => Armory::$currentRealmInfo['name'],
-                    'teamName' => $team['name'],
-                    'teamUrl'  => sprintf("r=%s&ts=%d&t=%s", urlencode(Armory::$currentRealmInfo['name']), $team['type'], urlencode($team['name'])),
-                    'wins'     => $wins
-                );
-                $chart_data[$team['teamid']]['winPer'] = Utils::GetPercent($chart_data[$team['teamid']]['games'], $chart_data[$team['teamid']]['wins']);
-            }
-        }
-        return $chart_data;
+        return array();
     }
 }
 ?>

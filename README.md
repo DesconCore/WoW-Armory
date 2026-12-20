@@ -10,12 +10,11 @@ reputation, guilds, arena teams and ladders, items and search.
 > database schema and ran the site against a test database: search,
 > guilds, arena teams/ladders, items, talents, achievements and the
 > site login (now SRP6, like AzerothCore accounts) work. Step 3 made
-> the character sheet work on a stock AzerothCore too: when the
-> patched-core `armory_character_stats` table is missing or empty,
-> the sheet is built from the standard `characters`,
-> `character_stats` (saved by the core on logout — see
-> `PlayerSave.Stats.*` in `worldserver.conf`) and `character_skills`
-> tables. In that mode, combat ratings (hit, crit, haste,
+> the character sheet work on a stock AzerothCore: the sheet is
+> built from the standard `characters`, `character_stats` (saved by
+> the core on logout — see `PlayerSave.Stats.*` in
+> `worldserver.conf`) and `character_skills` tables, with no patched
+> core needed. Combat ratings (hit, crit, haste,
 > expertise, armor penetration, defense, dodge, parry, block,
 > resilience, spell hit/crit/haste and spell penetration),
 > weapon damage/speed (main hand, off hand and ranged, including
@@ -34,18 +33,16 @@ reputation, guilds, arena teams and ladders, items and search.
 > logged out with that enabled, the sheet shows estimates from the
 > equipped items and `player_levelstats` instead of zeros, with a
 > notice explaining how to get the real values. Step 4 did the same
-> for the character feed and the arena history pages: without a
-> patched core, the feed is built from the achievement dates in
-> `character_achievement` (loot and boss-kill events have no
-> reliable date in the standard tables, so they only appear with
-> the patched-core `character_feed_log` table, which still takes
-> priority when present), and the arena match-history graph /
+> for the character feed and the arena history pages: the feed is
+> built from the achievement dates in `character_achievement`
+> (loot and boss-kill events have no reliable date in the standard
+> tables, so they are not shown), and the arena match-history graph /
 > opposing-teams pages show the team's current rating and
 > season/week record instead of breaking. Match-by-match arena
-> history is simply not recorded by stock AzerothCore, so the
-> graph, the opposing-teams report and single-match pages still
-> need a patched core (or a module) that fills
-> `armory_game_chart`. Pages are now rendered to HTML on the server
+> history is simply not recorded by AzerothCore, so there is no
+> rating graph, opposing-teams report or single-match page. The
+> project needs no patched core at all: it only reads the standard
+> AzerothCore databases. Pages are now rendered to HTML on the server
 > (PHP `xsl` extension), since current Chrome removed browser-side
 > XSLT and showed the raw XML instead of the site. Expect rough
 > edges while the revival continues.

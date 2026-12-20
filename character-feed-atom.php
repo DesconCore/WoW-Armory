@@ -30,7 +30,7 @@ To your .htaccess file (in root folder)
 define('__ARMORY__', true);
 define('load_characters_class', true);
 define('load_achievements_class', true);
-define('load_items_class', true); // For TYPE_ITEM_FEED cases
+define('load_items_class', true);
 define('RSS_FEED', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');

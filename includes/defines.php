@@ -420,8 +420,6 @@ define('MAX_ITEM_SPELLTRIGGER', 7);
 
 /* Character feed constants */
 define('TYPE_ACHIEVEMENT_FEED', 1);
-define('TYPE_ITEM_FEED',        2);
-define('TYPE_BOSS_FEED',        3);
 
 /* Item classes */
 define('ITEM_CLASS_CONSUMABLE', 0);

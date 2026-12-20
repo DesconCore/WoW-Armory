@@ -803,20 +803,10 @@ Class Utils {
      * @return   int
      **/
     public static function GetSpellBonusDamage($school, $guid, $db) {
-        $field_done_pos = PLAYER_FIELD_MOD_DAMAGE_DONE_POS + $school+1;
-        $field_done_neg = PLAYER_FIELD_MOD_DAMAGE_DONE_NEG + $school+1;
-        $field_done_pct = PLAYER_FIELD_MOD_DAMAGE_DONE_PCT + $school+1;
+        // Spell power saved by the core in `character_stats`
+        // (same value for every school).
         $db->SkipNextError();
-        $damage_done_pos = $db->selectCell("
-        SELECT CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(`data`, ' ', %d), ' ', '-1') AS UNSIGNED)
-            FROM `armory_character_stats`
-                WHERE `guid`=%d", $field_done_pos, $guid);
-        if($damage_done_pos === false || $damage_done_pos === null) {
-            // Stock AzerothCore: no patched-core table, use the spell
-            // power saved in `character_stats` (same for every school).
-            $db->SkipNextError();
-            $damage_done_pos = $db->selectCell("SELECT `spellPower` FROM `character_stats` WHERE `guid`=%d", $guid);
-        }
+        $damage_done_pos = $db->selectCell("SELECT `spellPower` FROM `character_stats` WHERE `guid`=%d", $guid);
         unset($db);
         return $damage_done_pos ? $damage_done_pos : 0;
     }

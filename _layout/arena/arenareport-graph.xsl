@@ -89,7 +89,7 @@
 				<xsl:value-of select="$loc/strs/arenaReport/str[@id='nogames']"/>
 				<xsl:if test="/page/gameListingChart/games/@historyAvailable = 'false'">
 					<br /><br />
-					Match-by-match history is not recorded by a stock AzerothCore server, so there is no rating graph to draw. It requires a patched core (or a module) that fills the armory_game_chart table.
+					Match-by-match history is not recorded by AzerothCore, so there is no rating graph to draw. The team's current rating and season/week record are shown instead.
 					<br /><br />
 					Current rating: <xsl:value-of select="/page/gameListingChart/arenaTeam/@rating" />
 					<br />

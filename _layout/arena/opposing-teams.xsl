@@ -83,7 +83,7 @@
 <xsl:template name="opponentHistoryContent">
 	<xsl:if test="not(/page/arenaGameOpposingTeamsReport/opposingTeam) and /page/arenaGameOpposingTeamsReport/@historyAvailable = 'false'">
 		<div id="graphNone" style="padding: 10px; text-align:center;">
-			Opponent-by-opponent history is not recorded by a stock AzerothCore server. It requires a patched core (or a module) that fills the armory_game_chart table.
+			Opponent-by-opponent history is not recorded by AzerothCore. The team's current rating and season/week record are shown instead.
 			<br /><br />
 			Current rating: <xsl:value-of select="/page/arenaGameOpposingTeamsReport/arenaTeam/@rating" />
 			<br />

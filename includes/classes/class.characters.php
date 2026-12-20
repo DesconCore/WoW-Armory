@@ -460,24 +460,9 @@ Class Characters {
             return false;
         }
         if($this->load_options['load_data'] == true) {
-            // Character data required for character-sheet.xml page only.
-            // Prefer the patched-core table when it exists and has a row
-            // for this character; stock AzerothCore does not provide it,
-            // so fall back to the standard tables instead of failing.
-            $this->db->SkipNextError();
-            $char_data = $this->db->selectRow("SELECT `data`, `save_date` FROM `armory_character_stats` WHERE `guid` = %d LIMIT 1", $player_data['guid']);
-            if($char_data && !empty($char_data['data'])) {
-                $this->lastUpdated = $char_data['save_date'];
-                $this->char_data = $char_data['data'];
-                $this->HandleCharacterData();
-                // Old patched-core rows can have zero weapon damage/speed
-                // fields; fill just those from the equipped weapons so
-                // the Damage/Speed rows never come up empty.
-                $this->FillMissingWeaponFields($player_data);
-            }
-            else {
-                $this->BuildFallbackCharacterData($player_data);
-            }
+            // Character data required for character-sheet.xml page only,
+            // built from the standard AzerothCore tables.
+            $this->BuildCharacterData($player_data);
         }
         // Can we display this character?
         if(!$this->IsCharacterFitsRequirements($player_data)) {
@@ -639,115 +624,20 @@ Class Characters {
     }
 
     /**
-     * Fills empty weapon damage/speed update fields from the equipped
-     * weapons (`item_template` damage and delay plus the attack-power
-     * bonus). Used for patched-core character data whose weapon fields
-     * are zero; existing non-zero values are never overwritten. Wands
-     * get no attack-power bonus, off-hand damage keeps the standard
-     * 50% penalty, and an empty main hand falls back to unarmed
-     * speed/damage so the Damage/Speed rows always show something.
-     * @category Characters class
-     * @access   private
-     * @param    array $player_data row from `characters`
-     * @return   bool
-     **/
-    private function FillMissingWeaponFields($player_data) {
-        if(!is_array($this->char_data)) {
-            return false;
-        }
-        $float = function($value) {
-            $packed = unpack('L', pack('f', (float) $value));
-            return $packed[1];
-        };
-        $field = function($index) {
-            return isset($this->char_data[$index])
-                ? Utils::GetFloatValue($this->char_data[$index], 2) : 0;
-        };
-        $weapons = array(
-            INV_MAIN_HAND => array(UNIT_FIELD_MINDAMAGE, UNIT_FIELD_MAXDAMAGE, UNIT_FIELD_BASEATTACKTIME, UNIT_FIELD_ATTACK_POWER, 1.0),
-            INV_OFF_HAND => array(UNIT_FIELD_MINOFFHANDDAMAGE, UNIT_FIELD_MAXOFFHANDDAMAGE, UNIT_FIELD_BASEATTACKTIME + 1, UNIT_FIELD_ATTACK_POWER, 0.5),
-            INV_RANGED_RELIC => array(UNIT_FIELD_MINRANGEDDAMAGE, UNIT_FIELD_MAXRANGEDDAMAGE, UNIT_FIELD_RANGEDATTACKTIME, UNIT_FIELD_RANGED_ATTACK_POWER, 1.0)
-        );
-        $missing = false;
-        foreach($weapons as $fields) {
-            if($field($fields[1]) <= 0 || $field($fields[2]) <= 0) {
-                $missing = true;
-                break;
-            }
-        }
-        if(!$missing) {
-            return true;
-        }
-        $slot_entry = $this->GetEquippedSlotEntries($player_data['guid']);
-        $templates = array();
-        if($slot_entry) {
-            Armory::$wDB->SkipNextError();
-            $items = Armory::$wDB->select(
-                "SELECT `entry`, `subclass`, `dmg_min1`, `dmg_max1`, `dmg_min2`, `dmg_max2`, `delay`
-                 FROM `item_template` WHERE `entry` IN (" . implode(',', array_unique($slot_entry)) . ")");
-            if(is_array($items)) {
-                foreach($items as $item) {
-                    $templates[(int) $item['entry']] = $item;
-                }
-            }
-        }
-        foreach($weapons as $slot => $fields) {
-            list($min_field, $max_field, $time_field, $power_field, $penalty) = $fields;
-            // The ranged display also checks the visible-item entry.
-            $visible_field = PLAYER_VISIBLE_ITEM_1_ENTRYID + $slot * 2;
-            if(empty($this->char_data[$visible_field]) && isset($slot_entry[$slot])) {
-                $this->char_data[$visible_field] = $slot_entry[$slot];
-            }
-            if($field($max_field) > 0 && $field($time_field) > 0) {
-                continue;
-            }
-            $weapon = isset($slot_entry[$slot], $templates[$slot_entry[$slot]])
-                ? $templates[$slot_entry[$slot]] : null;
-            $delay = $weapon ? (int) $weapon['delay'] : 0;
-            if($delay <= 0) {
-                if($slot == INV_MAIN_HAND && $field($time_field) <= 0) {
-                    // Unarmed: 2.00 speed, damage from attack power.
-                    $power = isset($this->char_data[$power_field]) ? (int) $this->char_data[$power_field] : 0;
-                    $damage = max(1, $power / 14 * 2);
-                    if($field($max_field) <= 0) {
-                        $this->char_data[$min_field] = $float($damage);
-                        $this->char_data[$max_field] = $float($damage);
-                    }
-                    $this->char_data[$time_field] = $float(2000);
-                }
-                continue;
-            }
-            $power = isset($this->char_data[$power_field]) ? (int) $this->char_data[$power_field] : 0;
-            // Wands (subclass 19) do not scale with attack power.
-            $ap_bonus = ((int) $weapon['subclass'] == 19) ? 0 : $power / 14 * ($delay / 1000);
-            $dmg_min = (float) $weapon['dmg_min1'] + (float) $weapon['dmg_min2'];
-            $dmg_max = (float) $weapon['dmg_max1'] + (float) $weapon['dmg_max2'];
-            if($field($max_field) <= 0) {
-                $this->char_data[$min_field] = $float(($dmg_min + $ap_bonus) * $penalty);
-                $this->char_data[$max_field] = $float(($dmg_max + $ap_bonus) * $penalty);
-            }
-            if($field($time_field) <= 0) {
-                $this->char_data[$time_field] = $float($delay);
-            }
-        }
-        return true;
-    }
-
-    /**
      * Builds the update-field array used by the character sheet from
-     * stock AzerothCore tables, for servers without a patched core.
+     * the standard AzerothCore tables.
      * `character_stats` (saved by the core on logout, see
      * PlayerSave.Stats.* in worldserver.conf) provides the main stats;
      * `characters` and `character_skills` fill the rest. Combat
      * ratings and weapon damage/speed are calculated from the
-     * equipped items (see ApplyFallbackEquipmentStats()).
+     * equipped items (see ApplyEquipmentStats()).
      * @category Characters class
      * @access   private
      * @param    array $player_data (by reference: health/power may be
      *           raised to the saved maximums)
      * @return   bool
      **/
-    private function BuildFallbackCharacterData(&$player_data) {
+    private function BuildCharacterData(&$player_data) {
         $data = array_fill(0, PLAYER_END + 1, 0);
         $float = function($value) {
             $packed = unpack('L', pack('f', (float) $value));
@@ -827,7 +717,7 @@ Class Characters {
             $this->statsMissing = true;
             Armory::Log()->writeLog('%s : player %d (%s) has no usable `character_stats` row yet (enable PlayerSave.Stats.* in worldserver.conf and log out once); character sheet stats are estimated from equipment and level data.', __METHOD__, $player_data['guid'], $player_data['name']);
         }
-        $this->ApplyFallbackEquipmentStats($data, $player_data, $has_stats ? $stats : false);
+        $this->ApplyEquipmentStats($data, $player_data, $has_stats ? $stats : false);
         $this->char_data = $data;
         $this->lastUpdated = time();
         return true;
@@ -835,8 +725,8 @@ Class Characters {
 
     /**
      * Fills combat ratings, weapon damage/speed, equipment attribute
-     * bonuses and mana regeneration in the fallback character sheet
-     * by summing the equipped items from stock AzerothCore tables
+     * bonuses and mana regeneration in the character sheet
+     * by summing the equipped items from the standard AzerothCore tables
      * (`character_inventory` + `item_instance` in the characters DB,
      * `item_template` in the world DB).
      *
@@ -856,7 +746,7 @@ Class Characters {
      * @param    array|false $stats row from `character_stats`, if any
      * @return   bool
      **/
-    private function ApplyFallbackEquipmentStats(&$data, $player_data, $stats) {
+    private function ApplyEquipmentStats(&$data, $player_data, $stats) {
         $float = function($value) {
             $packed = unpack('L', pack('f', (float) $value));
             return $packed[1];
@@ -993,7 +883,7 @@ Class Characters {
         }
         // The sheet's expertise display reads the main-hand weapon
         // skill rating field; mirror the expertise rating there so
-        // it shows instead of 0 in fallback mode.
+        // it shows instead of 0.
         if($ratings[CR_EXPERTISE] != 0) {
             $data[PLAYER_FIELD_COMBAT_RATING_1 + CR_WEAPON_SKILL_MAINHAND] = $ratings[CR_EXPERTISE];
         }
@@ -1150,21 +1040,6 @@ Class Characters {
             $data[UNIT_FIELD_MINDAMAGE] = $float($damage);
             $data[UNIT_FIELD_MAXDAMAGE] = $float($damage);
             $data[UNIT_FIELD_BASEATTACKTIME] = $float(2000);
-        }
-        return true;
-    }
-
-    private function HandleCharacterData() {
-        if(!$this->char_data) {
-            return false;
-        }
-        if(is_array($this->char_data)) {
-            // Already converted.
-            return true;
-        }
-        $this->char_data = explode(' ', $this->char_data);
-        if(!is_array($this->char_data) || !isset($this->char_data[1])) {
-            Armory::Log()->writeError('%s : unable to convert $this->char_data from string to array!', __METHOD__);
         }
         return true;
     }
@@ -3242,57 +3117,40 @@ Class Characters {
         if($this->feed_data) {
             return true;
         }
-        // Prefer the patched-core feed table when it exists and has rows
-        // for this character (it also records loot and boss kills).
-        // Stock AzerothCore does not provide it, so fall back to the
-        // achievement dates the core itself stores instead of failing:
-        // loot/boss events have no honest date source in the standard
-        // tables, so the fallback feed contains achievements only.
-        $this->db->SkipNextError();
-        $this->feed_data = $this->db->select("SELECT * FROM `character_feed_log` WHERE `guid` = %d AND `date` > 0 ORDER BY `date` DESC", $this->GetGUID());
-        if(!$this->feed_data) {
-            $achievements = $this->db->select("SELECT `achievement`, `date` FROM `character_achievement` WHERE `guid` = %d AND `date` > 0 ORDER BY `date` DESC LIMIT 50", $this->GetGUID());
-            $this->feed_data = array();
-            if(is_array($achievements)) {
-                foreach($achievements as $achievement) {
-                    $this->feed_data[] = array(
-                        'guid'       => $this->GetGUID(),
-                        'type'       => TYPE_ACHIEVEMENT_FEED,
-                        'data'       => $achievement['achievement'],
-                        'date'       => $achievement['date'],
-                        'counter'    => 0,
-                        'difficulty' => 0
-                    );
-                }
-            }
-            if(!$this->feed_data) {
-                Armory::Log()->writeLog('%s : no feed data for character %s (GUID: %d).', __METHOD__, $this->GetName(), $this->GetGUID());
-                return false;
+        // The feed is built from the achievement dates the core itself
+        // stores in character_achievement. Loot and boss-kill events
+        // have no honest date source in the standard tables, so the
+        // feed contains achievements only.
+        $achievements = $this->db->select("SELECT `achievement`, `date` FROM `character_achievement` WHERE `guid` = %d AND `date` > 0 ORDER BY `date` DESC LIMIT 50", $this->GetGUID());
+        $this->feed_data = array();
+        if(is_array($achievements)) {
+            foreach($achievements as $achievement) {
+                $this->feed_data[] = array(
+                    'guid'       => $this->GetGUID(),
+                    'type'       => TYPE_ACHIEVEMENT_FEED,
+                    'data'       => $achievement['achievement'],
+                    'date'       => $achievement['date'],
+                    'counter'    => 0,
+                    'difficulty' => 0
+                );
             }
         }
-        $count = count($this->feed_data);
-        for($i = 0; $i < $count; $i++) {
-            if($this->feed_data[$i]['type'] == TYPE_ACHIEVEMENT_FEED) {
-                $achievement_date = $this->GetAchievementMgr()->GetAchievementDate($this->feed_data[$i]['data'], true);
-                if($achievement_date) {
-                    $this->feed_data[$i]['date'] = $achievement_date;
-                }
-            }
+        if(!$this->feed_data) {
+            Armory::Log()->writeLog('%s : no feed data for character %s (GUID: %d).', __METHOD__, $this->GetName(), $this->GetGUID());
+            return false;
         }
         return true;
     }
 
     /**
-     * Returns info about last character activity. With a patched core
-     * the feed comes from character_feed_log (achievements, loot, boss
-     * kills); on stock AzerothCore it is built from the achievement
-     * dates in character_achievement (see LoadFeedData()).
+     * Returns info about last character activity. The feed is built
+     * from the achievement dates in character_achievement
+     * (see LoadFeedData()).
      * bool $full used only in character-feed.php
      * @category Characters class
      * @access   public
      * @param    bool $full = false
      * @return   array
-     * @todo     Some bosses kills/achievement gains are not shown or shown with wrong date
      **/
     public function GetCharacterFeed($full = false) {
         if(!$this->guid) {
@@ -3394,75 +3252,6 @@ Class Characters {
                         $feed_data[$i]['desc'] = sprintf('%s [<a class="achievement staticTip" href="character-achievements.xml?r=%s&amp;cn=%s" onMouseOver="setTipText(\'%s\')">%s</a>] %s.', $_strings[13], urlencode($this->GetRealmName()), urlencode($this->name), $tooltip, $achievement_info['title'], $points_string);
                     }
                     $feed_data[$i]['tooltip'] = $tooltip;
-                    break;
-                case TYPE_ITEM_FEED:
-                    $item = Armory::$wDB->selectRow("SELECT `displayid`, `InventoryType`, `name`, `Quality` FROM `item_template` WHERE `entry`=%d LIMIT 1", $event_data);
-                    if(!$item) {
-                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
-                    }
-                    $item_icon = Armory::$aDB->selectCell("SELECT `icon` FROM `ARMORYDBPREFIX_icons` WHERE `displayid`=%d", $item['displayid']);
-                    // Is item equipped?
-                    if($this->IsItemEquipped($event_data)) {
-                        $item_slot = $item['InventoryType'];
-                    }
-                    else {
-                        $item_slot = -1;
-                    }
-                    $feed_data[$i]['event'] = array(
-                        'type' => 'loot',
-                        'date' => $date_string,
-                        'time' => date('H:i:s', $event_date),
-                        'icon' => $item_icon,
-                        'id'   => $event_data,
-                        'slot' => $item_slot,
-                        'sort' => $sort,
-                    );
-                    if(Armory::GetLocale() != 'en_gb' && Armory::GetLocale() != 'en_us') {
-                        $item['name'] = Items::GetItemName($event_data);
-                    }
-                    $feed_data[$i]['title'] = sprintf('%s [%s].', $_strings[15], $item['name']);
-                    $feed_data[$i]['desc'] = sprintf('%s <a class="staticTip itemToolTip" id="i=%d" href="item-info.xml?i=%d"><span class="stats_rarity%d">[%s]</span></a>.', $_strings[15], $event_data, $event_data, $item['Quality'], $item['name']);
-                    $feed_data[$i]['tooltip'] = $feed_data[$i]['desc'];
-                    break;
-                case TYPE_BOSS_FEED:
-                    // Get criterias
-                    $achievement_ids = array();
-                    $dungeonDifficulty = $event['difficulty'];
-                    if($dungeonDifficulty <= 0) {
-                        $DifficultyEntry = $event_data;
-                    }
-                    else {
-                        // Search for difficulty_entry_X
-                        $DifficultyEntry = Armory::$wDB->selectCell("SELECT `entry` FROM `creature_template` WHERE `difficulty_entry_%d` = %d", $event['difficulty'], $event_data);
-                        if(!$DifficultyEntry || $DifficultyEntry == 0) {
-                            $DifficultyEntry = $event['data'];
-                        }
-                    }
-                    $criterias = Armory::$aDB->select("SELECT `referredAchievement` FROM `ARMORYDBPREFIX_achievement_criteria` WHERE `data` = %d", $DifficultyEntry);
-                    if(!$criterias || !is_array($criterias)) {
-                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
-                    }
-                    foreach($criterias as $crit) {
-                        $achievement_ids[] = $crit['referredAchievement'];
-                    }
-                    if(!$achievement_ids || !is_array($achievement_ids)) {
-                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
-                    }
-                    $achievement = Armory::$aDB->selectRow("SELECT `id`, `name_%s` AS `name` FROM `ARMORYDBPREFIX_achievement` WHERE `id` IN (%s) AND `flags`=1 AND `dungeonDifficulty`=%d", Armory::GetLocale(), $achievement_ids, $dungeonDifficulty);
-                    if(!$achievement || !is_array($achievement)) {
-                        continue 2; // skip to next loop item (continue in switch = break in PHP 8)
-                    }
-                    $feed_data[$i]['event'] = array(
-                        'type' => 'bosskill',
-                        'date'   => $date_string,
-                        'time'   => date('H:i:s', $event_date),
-                        'id'     => $event_data,
-                        'points' => 0,
-                        'sort'   => $sort
-                    );
-                    $feed_data[$i]['title'] = sprintf('%s [%s] %d %s', $_strings[16], $achievement['name'], $event['counter'], $_strings[17]);
-                    $feed_data[$i]['desc'] = sprintf('%d %s.', $event['counter'], $achievement['name']);
-                    $feed_data[$i]['tooltip'] = $feed_data[$i]['desc'];
                     break;
                 default:
                     continue 2; // skip to next loop item (continue in switch = break in PHP 8)
