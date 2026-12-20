@@ -11,8 +11,10 @@
  * failed to load and showed a misleading error dialog. This endpoint
  * answers the same callbacks from the standard AzerothCore tables
  * calendar_events and calendar_invites. World events (holidays,
- * battleground weekends, raid resets) have no data source in the
- * standard databases, so those types honestly return no events.
+ * Darkmoon Faire, battleground weekends, weekly events) come from
+ * the world database game_event table, expanding its recurrence
+ * (occurence/length in minutes) into the requested month. Raid
+ * lockouts/resets have no honest source here and return no events.
  * Event actions are read-only here: answering an invite stays an
  * in-game action, so actions report failure instead of writing.
  **/
@@ -90,6 +92,95 @@ function CalendarEventToArray($row, $character, $event_types, $invite_statuses) 
     return $event;
 }
 
+// Which calendar filter a game_event row belongs to. The description
+// is the only name the world database carries, so classification is
+// by its well-known wording, then by the holiday id and recurrence.
+function GameEventCalendarType($row) {
+    $description = (string) $row['description'];
+    if(stripos($description, 'darkmoon') !== false) {
+        return 'darkmoon';
+    }
+    if(stripos($description, 'call to arms') !== false || stripos($description, 'battleground') !== false) {
+        return 'bg';
+    }
+    if((int) $row['holiday'] > 0) {
+        return 'holiday';
+    }
+    $occurence = (int) $row['occurence'];
+    if($occurence > 0 && $occurence <= 10080) { // repeats at least weekly
+        return 'holidayWeekly';
+    }
+    return 'holiday';
+}
+
+// Expand game_event rows into the occurrences overlapping one month,
+// in the shape the calendar script expects. Recurrence follows the
+// core: occurrences start every "occurence" minutes from start_time,
+// each lasting "length" minutes, bounded by end_time.
+function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
+    $events = array();
+    if(empty($realm_info['name_world'])) {
+        return $events;
+    }
+    $world_db = new Armory::$dbClass($realm_info['host_world'], $realm_info['user_world'], $realm_info['pass_world'], $realm_info['port_world'], $realm_info['name_world'], $realm_info['charset_world']);
+    if(!$world_db || !$world_db->TestLink()) {
+        return $events;
+    }
+    // game_event is a standard AzerothCore world table; if a server
+    // does not have it, show no world events instead of a SQL error.
+    $world_db->SkipNextError();
+    $rows = $world_db->select("SELECT `eventEntry`, `start_time`, `end_time`, `occurence`, `length`, `holiday`, `description` FROM `game_event` LIMIT 1000");
+    if(!is_array($rows)) {
+        return $events;
+    }
+    foreach($rows as $row) {
+        if(GameEventCalendarType($row) !== $type) {
+            continue;
+        }
+        $start = strtotime($row['start_time']);
+        if($start === false) {
+            continue;
+        }
+        $end_bound = strtotime($row['end_time']);
+        $occurence = (int) $row['occurence'] * 60;
+        $length = (int) $row['length'] * 60;
+        if($length <= 0) {
+            // No duration recorded: a single occurrence runs to end_time.
+            $length = ($end_bound !== false && $end_bound > $start) ? $end_bound - $start : 0;
+        }
+        // First occurrence that can overlap the month, computed
+        // directly so annual events starting years ago stay cheap.
+        $first = $start;
+        if($occurence > 0 && $first + $length <= $month_start) {
+            $steps = (int) floor(($month_start - $length - $first) / $occurence) + 1;
+            $first += $steps * $occurence;
+        }
+        for($t = $first; $t < $month_end && count($events) < 500; $t += ($occurence > 0 ? $occurence : PHP_INT_MAX)) {
+            if($end_bound !== false && $end_bound > $start && $t > $end_bound) {
+                break;
+            }
+            if($t + $length <= $month_start) {
+                continue;
+            }
+            $summary = trim((string) $row['description']);
+            $events[] = array(
+                'id' => (int) $row['eventEntry'],
+                'calendarType' => $type,
+                'summary' => $summary !== '' ? $summary : 'Game event',
+                'description' => $summary,
+                'start' => $t * 1000,
+                'end' => ($t + $length) * 1000,
+                'icon' => '',
+            );
+            if($occurence <= 0) {
+                break;
+            }
+        }
+    }
+    usort($events, function($a, $b) { return $a['start'] - $b['start']; });
+    return $events;
+}
+
 if($callback === 'calendar.loadEvents') {
     $year = isset($_GET['year']) ? (int) $_GET['year'] : (int) date('Y');
     $month = isset($_GET['month']) ? (int) $_GET['month'] : (int) date('n');
@@ -98,9 +189,12 @@ if($callback === 'calendar.loadEvents') {
     }
     $type = isset($_GET['type']) ? $_GET['type'] : 'player';
     $events = array();
+    $month_start = mktime(0, 0, 0, $month, 1, $year);
+    $month_end = mktime(0, 0, 0, $month + 1, 1, $year);
+    if(in_array($type, array('holiday', 'bg', 'darkmoon', 'holidayWeekly'), true) && $realmId !== null) {
+        $events = GameEventsForMonth(Armory::$realmData[$realmId], $type, $month_start, $month_end);
+    }
     if($type === 'player' && $db && $character) {
-        $month_start = mktime(0, 0, 0, $month, 1, $year);
-        $month_end = mktime(0, 0, 0, $month + 1, 1, $year);
         // calendar_events/calendar_invites are standard AzerothCore
         // tables; if a server does not have them, show an empty month
         // instead of logging a SQL error on every calendar visit.
