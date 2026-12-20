@@ -102,6 +102,10 @@ if($isCharacter && Armory::$armoryconfig['useCache'] == true && !isset($_GET['sk
 }
 if($achievement_category > 0) {
     $xml->XMLWriter()->startElement('category');
+    // The async stylesheet reads /*/@lang for its strings and @name
+    // for the category header; without them both came out empty.
+    $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
+    $xml->XMLWriter()->writeAttribute('name', Armory::$aDB->selectCell("SELECT `name_%s` FROM `ARMORYDBPREFIX_achievement_category` WHERE `id`=%d", Armory::GetLocale(), $achievement_category));
     $pages = false;
     if(is_array($comparison)) {
         $pages = array();
@@ -111,7 +115,7 @@ if($achievement_category > 0) {
             $counter_comparison++;
         }
     }
-    $pages_count = count($pages);
+    $pages_count = is_array($pages) ? count($pages) : 0; // $pages is false without a comparison; count(false) is fatal on PHP 8
     $statistics_page = $achievements->LoadStatisticsPage($achievement_category, ($characters->GetFaction() == 1) ? 0 : 1);
     $i = 0;
     if($statistics_page) {

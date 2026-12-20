@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Root achievement categories for the custom RSS feed filter
+     (_layout/character/feed.xsl). This file was missing from the
+     repository, so the category checkboxes never appeared.
+     Ids and names match armory_achievement_category (parentCategory=-1,
+     excluding Statistics). -->
+<page globalSearch="1" lang="en_gb" requestUrl="/data/achievementStrings.xml">
+  <rootCategories>
+    <category id="92" name="General"/>
+    <category id="96" name="Quests"/>
+    <category id="97" name="Exploration"/>
+    <category id="95" name="Player vs. Player"/>
+    <category id="168" name="Dungeons &amp; Raids"/>
+    <category id="169" name="Professions"/>
+    <category id="201" name="Reputation"/>
+    <category id="155" name="World Events"/>
+    <category id="81" name="Feats of Strength"/>
+  </rootCategories>
+</page>

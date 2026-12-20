@@ -41,7 +41,9 @@ if(isset($_GET['action']) && isset($_GET['r']) && isset($_GET['cn'])) {
             $utils->DeleteBookmark($name, $realm);
             break;
     }
-    exit;
+    // Fall through and render the updated bookmark list: the AJAX
+    // caller replaces the menu contents with this response, so
+    // exiting empty here left the menu blank after add/remove.
 }
 header('Content-type: text/xml');
 // Load XSLT template

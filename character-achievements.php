@@ -117,7 +117,7 @@ if($achievement_category > 0) {
             $counter_comparison++;
         }
     }
-    $pages_count = count($pages);
+    $pages_count = is_array($pages) ? count($pages) : 0; // $pages is false without a comparison; count(false) is fatal on PHP 8
     $achievements_page = $achievements->LoadAchievementPage($achievement_category, ($characters->GetFaction() == 1) ? 0 : 1);
     $i = 0;
     if($achievement_category == 81 && is_array($comparisonData)) {

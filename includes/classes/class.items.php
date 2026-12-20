@@ -3043,7 +3043,9 @@ Class Items {
      * @param    int $item_guid
      * @return   int
      **/
-    public function GetItemEntryByGUID($item_guid) {
+    // Static: called from static helpers (GetItemDurabilityByItemGuid),
+    // where calling a non-static method is a fatal error on PHP 8.
+    public static function GetItemEntryByGUID($item_guid) {
         return Armory::$cDB->selectCell("SELECT `itemEntry` FROM `item_instance` WHERE `guid`=%d", $item_guid);
     }
 
@@ -3055,7 +3057,9 @@ Class Items {
      * @param    int $owner_guid
      * @return   int
      **/
-    public function GetItemGUIDByEntry($item_entry, $owner_guid) {
+    // Static: called from static helpers (GetRandomPropertiesData),
+    // where calling a non-static method is a fatal error on PHP 8.
+    public static function GetItemGUIDByEntry($item_entry, $owner_guid) {
         switch(Armory::$currentRealmInfo['type']) {
             case SERVER_MANGOS:
                 return Armory::$cDB->selectCell("SELECT `item` FROM `character_inventory` WHERE `item_template`=%d AND `owner_guid`=%d", $item_entry, $owner_guid);

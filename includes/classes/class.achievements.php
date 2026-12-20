@@ -508,6 +508,9 @@ Class Achievements {
                 continue;
             }
             $m_data = self::GetCriteriaData($criteria['id']);
+            if(!is_array($m_data)) {
+                $m_data = array(); // no progress yet; writing into false is deprecated on PHP 8.1+
+            }
             if(!isset($m_data['counter']) || !$m_data['counter']) {
                 $m_data['counter'] = 0;
             }

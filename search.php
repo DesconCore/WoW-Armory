@@ -88,7 +88,7 @@ $xml->XMLWriter()->startElement('page');
 $xml->XMLWriter()->writeAttribute('globalSearch', 1);
 $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
 $xml->XMLWriter()->writeAttribute('requestUrl', 'search.xml');
-$xml->XMLWriter()->writeAttribute('requestQuery', ($search->GetSearchQuery()) ? $search->GetSearchQuery().'&amp;searchType='.$_GET['searchType'] : null);
+$xml->XMLWriter()->writeAttribute('requestQuery', ($search->GetSearchQuery()) ? $search->GetSearchQuery().'&amp;searchType='.(isset($_GET['searchType']) ? $_GET['searchType'] : '') : null);
 $xml->XMLWriter()->startElement('armorySearch');
 $selected = null;
 if($count_characters = $search->PerformCharactersSearch(true)) {
