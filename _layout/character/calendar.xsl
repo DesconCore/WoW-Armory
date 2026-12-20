@@ -408,7 +408,7 @@
 	<script type="text/javascript">
 		var CHARACTER = "<xsl:value-of select="character/@name"/>";
 		var REALM = "<xsl:value-of select="character/@realm"/>";
-		var ADDITIONALERROR = "<xsl:value-of select="$loc-cal/dynamic/str[@id='characterErrorDescription']"/>"; //additional error for calendar
+		var ADDITIONALERROR = "<xsl:value-of select="$loc-cal/dynamic/str[@id='errorDescription']"/>"; // same honest error text for everyone
 		
 		
 		var CALENDAR_STRINGS = {
@@ -496,7 +496,7 @@
 
 
 
-		var CTX = '/vault/calendar/';
+		var CTX = 'calendar-data.php';
 		var CALENDAR_DATA = {
 			common: function(callback) { return '?callback=calendar.' + callback + '&r=' +encodeURIComponent(REALM) + '&n=' + encodeURIComponent(CHARACTER); },
 			monthURIFunc: function(callback, year, month, type) {
@@ -504,17 +504,17 @@
 				var common = CALENDAR_DATA.common(callback) + '&year=' + year + '&month=' + (month+1) + '&loc=' + CALENDAR_L10N.locale;
 				switch(type) {
 					case 'player':
-						return CTX + 'month-user.json' + common;
+						return CTX + common + '&type=player';
 					default:
-						return CTX + 'month-world.json' + common + '&type=' + type;
+						return CTX + common + '&type=' + type;
 						
 				}
 			},
 			detailURIFunc: function(callback, id) {
-				return CTX + 'detail.json' + CALENDAR_DATA.common(callback) + '&e=' + id;
+				return CTX + CALENDAR_DATA.common(callback) + '&e=' + id;
 			},
 			actionURIFunc: function(callback, id, action) {
-				return CTX + 'action.json' + CALENDAR_DATA.common(callback) + '&e=' + id + '&a=' + action;
+				return CTX + CALENDAR_DATA.common(callback) + '&e=' + id + '&a=' + action;
 			}
 		}
 
