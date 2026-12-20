@@ -470,6 +470,10 @@ Class Characters {
                 $this->lastUpdated = $char_data['save_date'];
                 $this->char_data = $char_data['data'];
                 $this->HandleCharacterData();
+                // Old patched-core rows can have zero weapon damage/speed
+                // fields; fill just those from the equipped weapons so
+                // the Damage/Speed rows never come up empty.
+                $this->FillMissingWeaponFields($player_data);
             }
             else {
                 $this->BuildFallbackCharacterData($player_data);
@@ -590,6 +594,142 @@ Class Characters {
                 break;
         }
         $this->character_title['titleId'] = $this->chosenTitle;
+        return true;
+    }
+
+    /**
+     * Equipped items as slot => item entry, from stock AzerothCore
+     * tables. Uses the `item_template` column of `character_inventory`
+     * when present and falls back to joining `item_instance`, so older
+     * character databases without that column still work.
+     * @category Characters class
+     * @access   private
+     * @param    int $guid
+     * @return   array
+     **/
+    private function GetEquippedSlotEntries($guid) {
+        $this->db->SkipNextError();
+        $inventory = $this->db->select(
+            "SELECT `slot`, `item_template` FROM `character_inventory`
+             WHERE `guid` = %d AND `bag` = 0 AND `slot` < %d",
+            $guid, INV_MAX);
+        if(!is_array($inventory) || !$inventory) {
+            $this->db->SkipNextError();
+            $inventory = $this->db->select(
+                "SELECT `character_inventory`.`slot` AS `slot`,
+                        `item_instance`.`itemEntry` AS `item_template`
+                 FROM `character_inventory`
+                 JOIN `item_instance`
+                   ON `item_instance`.`guid` = `character_inventory`.`item`
+                 WHERE `character_inventory`.`guid` = %d
+                   AND `character_inventory`.`bag` = 0
+                   AND `character_inventory`.`slot` < %d",
+                $guid, INV_MAX);
+        }
+        $slot_entry = array();
+        if(is_array($inventory)) {
+            foreach($inventory as $row) {
+                $entry = (int) $row['item_template'];
+                if($entry > 0) {
+                    $slot_entry[(int) $row['slot']] = $entry;
+                }
+            }
+        }
+        return $slot_entry;
+    }
+
+    /**
+     * Fills empty weapon damage/speed update fields from the equipped
+     * weapons (`item_template` damage and delay plus the attack-power
+     * bonus). Used for patched-core character data whose weapon fields
+     * are zero; existing non-zero values are never overwritten. Wands
+     * get no attack-power bonus, off-hand damage keeps the standard
+     * 50% penalty, and an empty main hand falls back to unarmed
+     * speed/damage so the Damage/Speed rows always show something.
+     * @category Characters class
+     * @access   private
+     * @param    array $player_data row from `characters`
+     * @return   bool
+     **/
+    private function FillMissingWeaponFields($player_data) {
+        if(!is_array($this->char_data)) {
+            return false;
+        }
+        $float = function($value) {
+            $packed = unpack('L', pack('f', (float) $value));
+            return $packed[1];
+        };
+        $field = function($index) {
+            return isset($this->char_data[$index])
+                ? Utils::GetFloatValue($this->char_data[$index], 2) : 0;
+        };
+        $weapons = array(
+            INV_MAIN_HAND => array(UNIT_FIELD_MINDAMAGE, UNIT_FIELD_MAXDAMAGE, UNIT_FIELD_BASEATTACKTIME, UNIT_FIELD_ATTACK_POWER, 1.0),
+            INV_OFF_HAND => array(UNIT_FIELD_MINOFFHANDDAMAGE, UNIT_FIELD_MAXOFFHANDDAMAGE, UNIT_FIELD_BASEATTACKTIME + 1, UNIT_FIELD_ATTACK_POWER, 0.5),
+            INV_RANGED_RELIC => array(UNIT_FIELD_MINRANGEDDAMAGE, UNIT_FIELD_MAXRANGEDDAMAGE, UNIT_FIELD_RANGEDATTACKTIME, UNIT_FIELD_RANGED_ATTACK_POWER, 1.0)
+        );
+        $missing = false;
+        foreach($weapons as $fields) {
+            if($field($fields[1]) <= 0 || $field($fields[2]) <= 0) {
+                $missing = true;
+                break;
+            }
+        }
+        if(!$missing) {
+            return true;
+        }
+        $slot_entry = $this->GetEquippedSlotEntries($player_data['guid']);
+        $templates = array();
+        if($slot_entry) {
+            Armory::$wDB->SkipNextError();
+            $items = Armory::$wDB->select(
+                "SELECT `entry`, `subclass`, `dmg_min1`, `dmg_max1`, `dmg_min2`, `dmg_max2`, `delay`
+                 FROM `item_template` WHERE `entry` IN (" . implode(',', array_unique($slot_entry)) . ")");
+            if(is_array($items)) {
+                foreach($items as $item) {
+                    $templates[(int) $item['entry']] = $item;
+                }
+            }
+        }
+        foreach($weapons as $slot => $fields) {
+            list($min_field, $max_field, $time_field, $power_field, $penalty) = $fields;
+            // The ranged display also checks the visible-item entry.
+            $visible_field = PLAYER_VISIBLE_ITEM_1_ENTRYID + $slot * 2;
+            if(empty($this->char_data[$visible_field]) && isset($slot_entry[$slot])) {
+                $this->char_data[$visible_field] = $slot_entry[$slot];
+            }
+            if($field($max_field) > 0 && $field($time_field) > 0) {
+                continue;
+            }
+            $weapon = isset($slot_entry[$slot], $templates[$slot_entry[$slot]])
+                ? $templates[$slot_entry[$slot]] : null;
+            $delay = $weapon ? (int) $weapon['delay'] : 0;
+            if($delay <= 0) {
+                if($slot == INV_MAIN_HAND && $field($time_field) <= 0) {
+                    // Unarmed: 2.00 speed, damage from attack power.
+                    $power = isset($this->char_data[$power_field]) ? (int) $this->char_data[$power_field] : 0;
+                    $damage = max(1, $power / 14 * 2);
+                    if($field($max_field) <= 0) {
+                        $this->char_data[$min_field] = $float($damage);
+                        $this->char_data[$max_field] = $float($damage);
+                    }
+                    $this->char_data[$time_field] = $float(2000);
+                }
+                continue;
+            }
+            $power = isset($this->char_data[$power_field]) ? (int) $this->char_data[$power_field] : 0;
+            // Wands (subclass 19) do not scale with attack power.
+            $ap_bonus = ((int) $weapon['subclass'] == 19) ? 0 : $power / 14 * ($delay / 1000);
+            $dmg_min = (float) $weapon['dmg_min1'] + (float) $weapon['dmg_min2'];
+            $dmg_max = (float) $weapon['dmg_max1'] + (float) $weapon['dmg_max2'];
+            if($field($max_field) <= 0) {
+                $this->char_data[$min_field] = $float(($dmg_min + $ap_bonus) * $penalty);
+                $this->char_data[$max_field] = $float(($dmg_max + $ap_bonus) * $penalty);
+            }
+            if($field($time_field) <= 0) {
+                $this->char_data[$time_field] = $float($delay);
+            }
+        }
         return true;
     }
 
@@ -721,33 +861,18 @@ Class Characters {
             $packed = unpack('L', pack('f', (float) $value));
             return $packed[1];
         };
-        $this->db->SkipNextError();
-        $inventory = $this->db->select(
-            "SELECT `slot`, `item_template` FROM `character_inventory`
-             WHERE `guid` = %d AND `bag` = 0 AND `slot` < %d",
-            $player_data['guid'], INV_MAX);
-        if(!is_array($inventory) || !$inventory) {
+        $slot_entry = $this->GetEquippedSlotEntries($player_data['guid']);
+        if(!$slot_entry) {
             return false;
         }
-        $entries = array();
-        $slot_entry = array();
-        foreach($inventory as $row) {
-            $entry = (int) $row['item_template'];
-            if($entry > 0) {
-                $entries[$entry] = $entry;
-                $slot_entry[(int) $row['slot']] = $entry;
-            }
-        }
-        if(!$entries) {
-            return false;
-        }
+        $entries = array_unique($slot_entry);
         $stat_columns = '';
         for($i = 1; $i <= 10; $i++) {
             $stat_columns .= ", `stat_type{$i}`, `stat_value{$i}`";
         }
         Armory::$wDB->SkipNextError();
         $items = Armory::$wDB->select(
-            "SELECT `entry`, `InventoryType`, `dmg_min1`, `dmg_max1`, `delay`, `block`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`{$stat_columns}
+            "SELECT `entry`, `InventoryType`, `subclass`, `dmg_min1`, `dmg_max1`, `dmg_min2`, `dmg_max2`, `delay`, `block`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`{$stat_columns}
              FROM `item_template` WHERE `entry` IN (" . implode(',', $entries) . ")");
         if(!is_array($items) || !$items) {
             return false;
@@ -1004,14 +1129,27 @@ Class Characters {
             }
             $weapon = $templates[$slot_entry[$slot]];
             $delay = (int) $weapon['delay'];
-            if($delay <= 0 || (float) $weapon['dmg_max1'] <= 0) {
+            if($delay <= 0) {
                 continue;
             }
             list($min_field, $max_field, $time_field, $power, $penalty) = $fields;
-            $ap_bonus = $power / 14 * ($delay / 1000);
-            $data[$min_field] = $float(((float) $weapon['dmg_min1'] + $ap_bonus) * $penalty);
-            $data[$max_field] = $float(((float) $weapon['dmg_max1'] + $ap_bonus) * $penalty);
+            // Wands (subclass 19) do not scale with attack power.
+            // A weapon whose template damage is zero (scaling/custom
+            // items) still shows its speed and the attack-power part
+            // instead of disappearing from the sheet.
+            $ap_bonus = ((int) $weapon['subclass'] == 19) ? 0 : $power / 14 * ($delay / 1000);
+            $dmg_min = (float) $weapon['dmg_min1'] + (float) $weapon['dmg_min2'];
+            $dmg_max = (float) $weapon['dmg_max1'] + (float) $weapon['dmg_max2'];
+            $data[$min_field] = $float(($dmg_min + $ap_bonus) * $penalty);
+            $data[$max_field] = $float(($dmg_max + $ap_bonus) * $penalty);
             $data[$time_field] = $float($delay);
+        }
+        if(empty($data[UNIT_FIELD_BASEATTACKTIME])) {
+            // No main-hand weapon: unarmed speed/damage estimate.
+            $damage = max(1, $attack_power / 14 * 2);
+            $data[UNIT_FIELD_MINDAMAGE] = $float($damage);
+            $data[UNIT_FIELD_MAXDAMAGE] = $float($damage);
+            $data[UNIT_FIELD_BASEATTACKTIME] = $float(2000);
         }
         return true;
     }
@@ -2509,9 +2647,9 @@ Class Characters {
         $tmp_stats['speed'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_BASEATTACKTIME), 2) / 1000, 2);
         $tmp_stats['melee_dmg'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
         if($tmp_stats['speed'] < 0.1) {
-            $tmp_stats['speed'] = 0.1;
+            $tmp_stats['speed'] = 0;
         }
-        $tmp_stats['dps'] = $tmp_stats['melee_dmg'] > 0 ? round(($tmp_stats['melee_dmg'] / $tmp_stats['speed']), 1) : 0;
+        $tmp_stats['dps'] = ($tmp_stats['melee_dmg'] > 0 && $tmp_stats['speed'] > 0) ? round(($tmp_stats['melee_dmg'] / $tmp_stats['speed']), 1) : 0;
         $player_stats = array(
             'dps'     => $tmp_stats['dps'],
             'max'     => $tmp_stats['max'],
@@ -2664,23 +2802,17 @@ Class Characters {
      **/
     private function GetCharacterRangedDamage() {
         $tmp_stats     = array();
-        $rangedSkillID = Mangos::GetSkillIDFromItemID($this->GetDataField(PLAYER_VISIBLE_ITEM_18_ENTRYID));
-        if($rangedSkillID == SKILL_UNARMED) {
-            $tmp_stats['min'] = 0;
-            $tmp_stats['max'] = 0;
+        // Show the ranged weapon whenever damage/speed fields are
+        // present, even if the visible-item entry is missing or does
+        // not map to a weapon skill (wands, relics, custom items).
+        $tmp_stats['min'] =  Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINRANGEDDAMAGE), 0);
+        $tmp_stats['max'] =  Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXRANGEDDAMAGE), 0);
+        $tmp_stats['speed'] = round( Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_RANGEDATTACKTIME), 2)/1000, 2);
+        $tmp_stats['ranged_dps'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
+        if($tmp_stats['speed'] < 0.1) {
             $tmp_stats['speed'] = 0;
-            $tmp_stats['dps'] = 0;
         }
-        else {
-            $tmp_stats['min'] =  Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINRANGEDDAMAGE), 0);
-            $tmp_stats['max'] =  Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXRANGEDDAMAGE), 0);
-            $tmp_stats['speed'] = round( Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_RANGEDATTACKTIME), 2)/1000, 2);
-            $tmp_stats['ranged_dps'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
-            if($tmp_stats['speed'] < 0.1) {
-                $tmp_stats['speed'] = 0.1;
-            }
-            $tmp_stats['dps'] = $tmp_stats['ranged_dps'] > 0 ? round(($tmp_stats['ranged_dps'] / $tmp_stats['speed'])) : 0;
-        }
+        $tmp_stats['dps'] = ($tmp_stats['ranged_dps'] > 0 && $tmp_stats['speed'] > 0) ? round(($tmp_stats['ranged_dps'] / $tmp_stats['speed'])) : 0;
         $player_stats = array(
             'speed'   => $tmp_stats['speed'],
             'min'     => $tmp_stats['min'],
@@ -2688,7 +2820,7 @@ Class Characters {
             'dps'     => $tmp_stats['dps'],
             'percent' => '0.00'
         );
-        unset($tmp_stats, $rangedSkillID);
+        unset($tmp_stats);
         return $player_stats;
     }
 
@@ -2701,18 +2833,16 @@ Class Characters {
     private function GetCharacterRangedHaste() {
         $player_stats  = array();
         $rating        = $this->SetRating();
-        $rangedSkillID = Mangos::GetSkillIDFromItemID($this->GetDataField(PLAYER_VISIBLE_ITEM_18_ENTRYID));
-        if($rangedSkillID == SKILL_UNARMED) {
-            $player_stats['value'] = 0;
-            $player_stats['hasteRating'] = 0;
-            $player_stats['hastePercent'] = 0;
-        }
-        else {
-            $player_stats['value'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_RANGEDATTACKTIME),2)/1000, 2);
+        $player_stats['value'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_RANGEDATTACKTIME),2)/1000, 2);
+        if($player_stats['value'] > 0) {
             $player_stats['hasteRating'] = round($this->GetDataField(PLAYER_FIELD_COMBAT_RATING_1+18));
             $player_stats['hastePercent'] = round($player_stats['hasteRating']/ Utils::GetRatingCoefficient($rating, 19), 2);
         }
-        unset($rating, $rangedSkillID);
+        else {
+            $player_stats['hasteRating'] = 0;
+            $player_stats['hastePercent'] = 0;
+        }
+        unset($rating);
         return $player_stats;
     }
 

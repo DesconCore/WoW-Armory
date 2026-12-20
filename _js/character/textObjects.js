@@ -716,12 +716,15 @@ document.getElementById('replaceStatsLeft').innerHTML = replaceStringBaseStats;
 
 var current_page
 
+// current_page must match stats_pages (Melee, Ranged, Spell,
+// Defenses) so the arrows cycle through every panel, including the
+// Damage/Speed rows, instead of skipping or repeating one.
 if (theClassId == 1 || theClassId == 4 || theClassId == 2 || theClassId == 6)
-	{ changeStats('Right', replaceStringMelee, 'Melee', meleeDisplay); current_page = 1; }
+	{ changeStats('Right', replaceStringMelee, 'Melee', meleeDisplay); current_page = 0; }
 else if (theClassId == 3)
-	{ changeStats('Right', replaceStringRanged, 'Ranged', rangedDisplay); current_page = 2; }
+	{ changeStats('Right', replaceStringRanged, 'Ranged', rangedDisplay); current_page = 1; }
 else
-	{ changeStats('Right', replaceStringSpell, 'Spell', spellDisplay); current_page = 1; }
+	{ changeStats('Right', replaceStringSpell, 'Spell', spellDisplay); current_page = 2; }
 	
 	/*if (theCharacter.resistances.arcane.diff)
 		document.getElementById('spanResistArcane').className = "mod";
