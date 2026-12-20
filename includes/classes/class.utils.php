@@ -825,15 +825,47 @@ Class Utils {
      * Returns array with Realm firsts achievements
      * @category Utils class
      * @access   public
-     * @todo     Merge characters who earned same achievement (realm first boss kill) into one group
      * @return   array
      **/
     public function GetRealmFirsts() {
         if (Armory::$cache->exists('realm-firsts'))
             return Armory::$cache->fetch('realm-firsts');
 
-        $achievements_data = Armory::$cDB->select("
-        SELECT
+        $realm_name = Armory::$currentRealmInfo['name'];
+        $make_character = function($row) use ($realm_name) {
+            $guild_name = isset($row['guildname']) && $row['guildname'] !== null ? (string) $row['guildname'] : '';
+            return array(
+                'achPoints' => 0,
+                'battleGroupId' => 0,
+                'classId' => (int) $row['class'],
+                'factionId' => 0,
+                'genderId' => (int) $row['gender'],
+                'guild' => $guild_name,
+                'guildId' => isset($row['guildid']) ? (int) $row['guildid'] : 0,
+                'guildUrl' => sprintf('gn=%s&r=%s', urlencode($guild_name), urlencode($realm_name)),
+                'lastLoginDate' => 'null',
+                'level' => isset($row['level']) ? (int) $row['level'] : 0,
+                'raceId' => (int) $row['race'],
+                'realm' => $realm_name,
+                'name' => (string) $row['charname'],
+                'url' => sprintf('cn=%s&r=%s', urlencode((string) $row['charname']), urlencode($realm_name))
+            );
+        };
+        $make_entry = function($ach_id, $date) {
+            $info = Armory::$aDB->selectRow("SELECT `name_%s` AS `name`, `description_%s` AS `desc`, `iconname` FROM `ARMORYDBPREFIX_achievement` WHERE `id`=%d LIMIT 1", Armory::GetLocale(), Armory::GetLocale(), $ach_id);
+            if(!$info || !isset($info['name']) || $info['name'] === '') {
+                return null;
+            }
+            return array(
+                'title' => (string) $info['name'],
+                'desc'  => isset($info['desc']) ? (string) $info['desc'] : '',
+                'icon'  => isset($info['iconname']) ? (string) $info['iconname'] : '',
+                'id'    => (int) $ach_id,
+                'dateCompleted' => date('Y-m-d\TH:i:s\Z', (int) $date),
+                'characters' => array()
+            );
+        };
+        $select_fields = "
         `character_achievement`.`achievement`,
         `character_achievement`.`date`,
         `character_achievement`.`guid`,
@@ -841,12 +873,19 @@ Class Utils {
         `characters`.`race`,
         `characters`.`class`,
         `characters`.`gender`,
+        `characters`.`level`,
         `guild`.`name` AS `guildname`,
-        `guild_member`.`guildid`
+        `guild_member`.`guildid`";
+        $joins = "
         FROM `character_achievement` AS `character_achievement`
-        LEFT JOIN `characters` AS `characters` ON `characters`.`guid`=`character_achievement`.`guid`
+        INNER JOIN `characters` AS `characters` ON `characters`.`guid`=`character_achievement`.`guid`
         LEFT JOIN `guild_member` AS `guild_member` ON `guild_member`.`guid`=`character_achievement`.`guid`
-        LEFT JOIN `guild` AS `guild` ON `guild`.`guildid`=`guild_member`.`guildid`
+        LEFT JOIN `guild` AS `guild` ON `guild`.`guildid`=`guild_member`.`guildid`";
+
+        // Realm First! feats of strength (WotLK IDs). Earliest date first,
+        // so the character shown is the one who earned it first.
+        $achievements_data = Armory::$cDB->select("
+        SELECT" . $select_fields . $joins . "
         WHERE `character_achievement`.`achievement` IN
         (
             456,  457,  458,  459,  460,  461,  462,  463, 464, 465, 466, 467,
@@ -855,95 +894,95 @@ Class Utils {
             1419, 1420, 1421, 1422, 1423, 1424, 1425, 1426, 1427,
             1463, 3259, 3117, 4078, 4576
         )
-        ORDER BY `character_achievement`.`date` DESC"); // 4.0.3 IDs
-        if(!$achievements_data) {
-            Armory::Log()->writeLog('%s : unable to get data from DB for achievement firsts (there is no completed achievement firsts?)', __METHOD__);
-            return false;
-        }
-        $countAch = count($achievements_data);
+        ORDER BY `character_achievement`.`date` ASC, `character_achievement`.`guid` ASC");
+
         $realm_firsts = array();
         //                   Sartharion Malygos Kel'thuzed Yogg-Saron ToGC  The Lich King
         $boss_firsts = array(456,       1400,   1402,      3117,      4078, 4576);
-        foreach($achievements_data as $achievement) {
-            $achId = $achievement['achievement'];
-            if(isset($realm_firsts[$achId])) {
-                // Already handled.
-                continue;
-            }
-            $tmp_info = Armory::$aDB->selectRow("SELECT `name_%s` AS `name`, `description_%s` AS `desc`, `iconname` FROM `ARMORYDBPREFIX_achievement` WHERE `id`=%d LIMIT 1", Armory::GetLocale(), Armory::GetLocale(), $achId);
-            if(!$tmp_info) {
-                continue;
-            }
-            $realm_firsts[$achId] = array(
-                'title' => $tmp_info['name'],
-                'desc'  => $tmp_info['desc'],
-                'icon'  => $tmp_info['iconname'],
-                'id'    => $achId,
-                'dateCompleted' => date('Y-m-d\TH:i:s\Z', $achievement['date']),
-                'characters' => array()
-            );
-            if(in_array($achId, $boss_firsts)) {
-                $characters = Armory::$cDB->select("
-                SELECT
-                `character_achievement`.`achievement`,
-                `character_achievement`.`date`,
-                `character_achievement`.`guid`,
-                `characters`.`name` AS `charname`,
-                `characters`.`race`,
-                `characters`.`class`,
-                `characters`.`gender`,
-                `guild`.`name` AS `guildname`,
-                `guild`.`guildid`
-                FROM `character_achievement` AS `character_achievement`
-                LEFT JOIN `characters` AS `characters` ON `characters`.`guid`=`character_achievement`.`guid`
-                LEFT JOIN `guild_member` AS `guild_member` ON `guild_member`.`guid`=`character_achievement`.`guid`
-                LEFT JOIN `guild` AS `guild` ON `guild`.`guildid`=`guild_member`.`guildid`
-                WHERE `character_achievement`.`achievement`=%d
-                ORDER BY `character_achievement`.`date` DESC", $achId);
-                if(!$characters) {
+        if(is_array($achievements_data)) {
+            foreach($achievements_data as $achievement) {
+                $ach_id = (int) $achievement['achievement'];
+                if(isset($realm_firsts[$ach_id])) {
+                    // Already handled; the first row is the earliest earner.
                     continue;
                 }
-                $key = array();
-                foreach($characters as $char) {
-                    $guild_id = $char['guildid'];
-                    $realm_firsts[$achId]['characters'][$guild_id][] = array(
-                        'achPoints' => 0,
-                        'battleGroupId' => 0,
-                        'classId' => $char['class'],
-                        'factionId' => 0,
-                        'genderId' => $char['gender'],
-                        'guild' => $char['guildname'],
-                        'guildId' => $char['guildid'],
-                        'guildUrl' => sprintf('gn=%s&r=%s', urlencode($char['guildname']), urlencode(Armory::$currentRealmInfo['name'])),
-                        'lastLoginDate' => 'null',
-                        'level' => 0,
-                        'raceId' => $char['race'],
-                        'realm' => Armory::$currentRealmInfo['name'],
-                        'name' => $char['charname'],
-                        'url' => sprintf('cn=%s&r=%s', urlencode($char['charname']), urlencode(Armory::$currentRealmInfo['name']))
-                    );
+                $entry = $make_entry($ach_id, $achievement['date']);
+                if($entry === null) {
+                    continue;
+                }
+                $realm_firsts[$ach_id] = $entry;
+                if(in_array($ach_id, $boss_firsts)) {
+                    // Raid realm first: list every holder, grouped by guild.
+                    $characters = Armory::$cDB->select("
+                    SELECT" . $select_fields . $joins . "
+                    WHERE `character_achievement`.`achievement`=%d
+                    ORDER BY `character_achievement`.`date` ASC, `characters`.`name` ASC", $ach_id);
+                    if(is_array($characters)) {
+                        foreach($characters as $char) {
+                            // Guildless holders stay under the '' key: the
+                            // page treats key 0 as a plain character list
+                            // and any other key as guild groups.
+                            $guild_id = !empty($char['guildid']) ? (int) $char['guildid'] : '';
+                            $realm_firsts[$ach_id]['characters'][$guild_id][] = $make_character($char);
+                        }
+                    }
+                }
+                else {
+                    $realm_firsts[$ach_id]['characters'][0][0] = $make_character($achievement);
                 }
             }
-            else {
-                $realm_firsts[$achId]['characters'][0][0] = array(
-                    'achPoints' => 0,
-                    'battleGroupId' => 0,
-                    'classId' => $achievement['class'],
-                    'factionId' => 0,
-                    'genderId' => $achievement['gender'],
-                    'guild' => $achievement['guildname'],
-                    'guildId' => $achievement['guildid'],
-                    'guildUrl' => sprintf('gn=%s&r=%s', urlencode($achievement['guildname']), urlencode(Armory::$currentRealmInfo['name'])),
-                    'lastLoginDate' => 'null',
-                    'level' => 0,
-                    'raceId' => $achievement['race'],
-                    'realm' => Armory::$currentRealmInfo['name'],
-                    'name' => $achievement['charname'],
-                    'url' => sprintf('cn=%s&r=%s', urlencode($achievement['charname']), urlencode(Armory::$currentRealmInfo['name']))
-                );
+        }
+
+        if(!$realm_firsts) {
+            // No Realm First! feats on this realm (common on private
+            // servers where they are never awarded). Fall back to the
+            // first character to earn each achievement, most recent
+            // first, so the page still shows the realm's achievements
+            // instead of staying blank.
+            $firsts_data = Armory::$cDB->select("
+            SELECT" . $select_fields . "
+            FROM `character_achievement` AS `character_achievement`
+            INNER JOIN (
+                SELECT `character_achievement`.`achievement`, MIN(`character_achievement`.`date`) AS `first_date`
+                FROM `character_achievement`
+                INNER JOIN `characters` ON `characters`.`guid`=`character_achievement`.`guid`
+                WHERE `character_achievement`.`date` > 0
+                AND `characters`.`level` >= %d
+                GROUP BY `character_achievement`.`achievement`
+            ) AS `first_earned`
+                ON `first_earned`.`achievement`=`character_achievement`.`achievement`
+                AND `first_earned`.`first_date`=`character_achievement`.`date`
+            INNER JOIN `characters` AS `characters` ON `characters`.`guid`=`character_achievement`.`guid`
+            LEFT JOIN `guild_member` AS `guild_member` ON `guild_member`.`guid`=`character_achievement`.`guid`
+            LEFT JOIN `guild` AS `guild` ON `guild`.`guildid`=`guild_member`.`guildid`
+            WHERE `characters`.`level` >= %d
+            ORDER BY `character_achievement`.`date` DESC, `character_achievement`.`guid` ASC
+            LIMIT 100", Armory::$armoryconfig['minlevel'], Armory::$armoryconfig['minlevel']);
+            if(is_array($firsts_data)) {
+                foreach($firsts_data as $achievement) {
+                    $ach_id = (int) $achievement['achievement'];
+                    if(isset($realm_firsts[$ach_id])) {
+                        continue;
+                    }
+                    $entry = $make_entry($ach_id, $achievement['date']);
+                    if($entry === null) {
+                        continue;
+                    }
+                    $entry['characters'][0][0] = $make_character($achievement);
+                    $realm_firsts[$ach_id] = $entry;
+                    if(count($realm_firsts) >= 25) {
+                        break;
+                    }
+                }
             }
         }
-        Armory::$cache->store('realm-firsts', $realm_firsts, Armory::$cacheconfig['realm-firsts']);
+
+        // Newest firsts at the top, like the original page.
+        $realm_firsts = array_values($realm_firsts);
+        usort($realm_firsts, function($a, $b) {
+            return strcmp($b['dateCompleted'], $a['dateCompleted']);
+        });
+        Armory::$cache->store('realm-firsts', $realm_firsts, isset(Armory::$cacheconfig['realm-firsts']) ? Armory::$cacheconfig['realm-firsts'] : 3600);
         return $realm_firsts;
     }
 

@@ -67,7 +67,7 @@ if (Armory::$armoryconfig['useApc'] == true)
 }
 
 Armory::$cache = new ApcCache();
-Armory::$cacheconfig = $cacheConfig;
+Armory::$cacheconfig = isset($cacheConfig) ? $cacheConfig : array();
 
 /* Check DbVersion */
 $dbVersion = Armory::$aDB->selectCell("SELECT `version` FROM `ARMORYDBPREFIX_db_version`");

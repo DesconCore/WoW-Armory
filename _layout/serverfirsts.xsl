@@ -100,6 +100,9 @@
                     <xsl:apply-templates>
                     <xsl:with-param name="firstrealm" select="$firstrealm"/>
                     </xsl:apply-templates>
+                    <xsl:if test="not(achievement)">
+                    <div style="text-align:center; padding:40px 0; font-size:16px;">No achievements have been earned on this realm yet.</div>
+                    </xsl:if>
                    </xsl:when>
                    <xsl:otherwise>
                    <div style="text-align:center; padding:70px 0; background:url(images/tip-bg1.gif); font-size:21px; vertical-align:middle;">
