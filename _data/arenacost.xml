@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?><arenaItems>
 
-  <season defaultPoints="0" key="7" usesArenaPoints="1">
+  <season defaultPoints="0" key="8" usesArenaPoints="1">
   
   <weapon/>
     <item cost="4250" key="twohand" url="search.xml?fl%5Bsource%5D=pvpAlliance&amp;fl%5Bpvp%5D=arena8&amp;fl%5Btype%5D=weapons&amp;fl%5BusbleBy%5D=all&amp;fl%5Bslot%5D=two&amp;fl%5BsubTp%5D=all&amp;fl%5BrqrMin%5D=&amp;fl%5BrqrMax%5D=&amp;fl%5Brrt%5D=all&amp;advOptName=none&amp;fl%5Bandor%5D=and&amp;searchType=items&amp;fl%5BadvOpt%5D=none"/>  
