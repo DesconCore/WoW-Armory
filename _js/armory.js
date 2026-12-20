@@ -611,120 +611,68 @@ function setTipText(tipStr)
 	
 }
 
+// The server renders the tooltip HTML itself (current browsers no
+// longer apply XSLT), so the ajax response is used as-is. Strip the
+// doctype the stylesheet adds, it is not valid inside the tooltip div.
+function cleanToolTipHtml(msg)
+{
+	var html = (msg == null) ? "" : String(msg);
+	html = html.replace(/^\s*<!DOCTYPE[^>]*>/i, "");
+	if(html.length <= 4 || html.indexOf("myItemName") == -1)
+		return errorLoadingToolTip;
+	return html;
+}
+
 //get the html for an item via ajax
 function getItemHtml(itemUrl)
 {
-	//load XSL stylesheet if we haven't yet	
-	if(!($.browser.safari) && !($.browser.safari)){
-		if(itemToolTipXSLLoaded == false)
-		{
-			//get the stylesheet			
-			var xslDoc = Sarissa.getDomDocument();
-			xslDoc.async = false;
-			xslDoc.load("_layout/items/tooltip.xsl");
-			
-			xsltProcessor = new XSLTProcessor();
-			xsltProcessor.importStylesheet(xslDoc);		
-			
-			itemToolTipXSLLoaded = true;
-		}
-	}	
-	
 	$.ajax({
 		type: "GET",
 		url: itemUrl,
-		success: function(msg){		
-			
-			//cache the tooltip text based on browser
-			if(($.browser.safari) || ($.browser.safari)){
-				toolVault[itemUrl] = msg;
-				
-				if(toolVault[itemUrl].length <= 4)
-					toolVault[itemUrl] = errorLoadingToolTip;
-			}else{
-				var bufferedDiv = document.createElement("div");
-				bufferedDiv.innerHTML = "";
-				bufferedDiv.appendChild(xsltProcessor.transformToFragment(msg,window.document));					
-				toolVault[itemUrl] = bufferedDiv.innerHTML;
-				
-				//set error message
-				if(toolVault[itemUrl].length <= 4)
-					toolVault[itemUrl] = errorLoadingToolTip;					
-			}
+		dataType: "html",
+		success: function(msg){
+			toolVault[itemUrl] = cleanToolTipHtml(msg);
 		},
-		error: function(msg){				
+		error: function(msg){
 			toolVault[itemUrl] = errorLoadingToolTip;
 		}
 	});
-	
-	return toolVault[itemUrl];	
+
+	return toolVault[itemUrl];
 }
-
-
-
 
 //gets the "pretty" html for an item tooltip via ajax
 function getTipHTML(itemID, itemWithTip, mouseEvent)
 {
-	//load XSL stylesheet if we haven't yet	
-	if(!($.browser.safari) && !($.browser.safari)){
-		if(itemToolTipXSLLoaded == false)
-		{
-			//get the stylesheet			
-			var xslDoc = Sarissa.getDomDocument();
-			xslDoc.async = false;
-			xslDoc.load("_layout/items/tooltip.xsl");
-			
-			xsltProcessor = new XSLTProcessor();
-			xsltProcessor.importStylesheet(xslDoc);		
-			
-			itemToolTipXSLLoaded = true;
-		}
-	}
-	
 	//get the "pretty-html" for the tooltip
 	if(toolVault[itemID] == null)
-	{		
-		//set loading text  
+	{
+		//set loading text
 		setTipText(tLoading+"...");
 		setToolTipPosition(itemWithTip,mouseEvent);
-		
+
 		var urlstr = "item-tooltip.xml?i="+itemID;
-		
+
 		$.ajax({
 			type: "GET",
 			url: urlstr,
-			success: function(msg){				
-				//cache the tooltip text based on browser
-				if(($.browser.safari) || ($.browser.safari)){
-					toolVault[itemID] = msg;
-					
-					if(toolVault[itemID].length <= 4)
-						toolVault[itemID] = errorLoadingToolTip;
-				}else{
-					var bufferedDiv = document.createElement("div");
-					bufferedDiv.innerHTML = "";
-					bufferedDiv.appendChild(xsltProcessor.transformToFragment(msg,window.document));					
-					toolVault[itemID] = bufferedDiv.innerHTML;
-					
-					//set error message
-					if(toolVault[itemID].length <= 4)
-						toolVault[itemID] = errorLoadingToolTip;					
-				}
-				
+			dataType: "html",
+			success: function(msg){
+				toolVault[itemID] = cleanToolTipHtml(msg);
+
 				//prevent showing the wrong item or an empty tooltip
-				if(currItemID == itemID){					
+				if(currItemID == itemID){
 					setTipText(toolVault[itemID]);
-					setToolTipPosition(itemWithTip,mouseEvent); //set the position of the tooltip	
+					setToolTipPosition(itemWithTip,mouseEvent); //set the position of the tooltip
 				}
 			},
-			error: function(msg){				
+			error: function(msg){
 				setTipText(errorLoadingToolTip);
 			}
 		});
 	}else{
 		setTipText(toolVault[itemID]);
-		setToolTipPosition(itemWithTip,mouseEvent); //set the position of the tooltip	
+		setToolTipPosition(itemWithTip,mouseEvent); //set the position of the tooltip
 	}
 }
 

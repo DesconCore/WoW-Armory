@@ -37,8 +37,14 @@ Class ArmoryXMLWriter extends XMLWriter {
     public function writeElement(string $name, ?string $content = null): bool {
         return parent::writeElement($name, $content ?? '');
     }
-    public function text(string $content): bool {
+    public function text(?string $content = null): bool {
         return parent::text($content ?? '');
+    }
+    public function writeRaw(?string $content = null): bool {
+        return parent::writeRaw($content ?? '');
+    }
+    public function writeCData(?string $content = null): bool {
+        return parent::writeCData($content ?? '');
     }
 }
 

@@ -1252,7 +1252,9 @@ Class Items {
         }
         if($tooltip == true) {
             if($itemclassInfo['class'] == ITEM_CLASS_ARMOR && $itemclassInfo['subclass'] == 0) {
-                return;
+                // Rings, necks, trinkets and other misc armor have no
+                // subclass name in the tooltip.
+                return '';
             }
             return Armory::$aDB->selectCell("SELECT `subclass_name_%s` FROM `ARMORYDBPREFIX_itemsubclass` WHERE `class`=%d AND `subclass`=%d", Armory::GetLocale(), $itemclassInfo['class'], $itemclassInfo['subclass']);
         }
