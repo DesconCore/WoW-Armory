@@ -40,16 +40,27 @@ $xml->XMLWriter()->startElement('page');
 $xml->XMLWriter()->writeAttribute('globalSearch', 1);
 $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
 $xml->XMLWriter()->writeAttribute('requestUrl', 'character-select.xml');
+$my_characters = $utils->GetAllCharacters();
+if(!is_array($my_characters)) {
+    $my_characters = array();
+}
+// Count from the actual character list: stale rows in login_characters
+// (e.g. for deleted characters) must not hide the table below.
+$selected_count = 0;
+foreach($my_characters as $my_character) {
+    if(isset($my_character['selected'])) {
+        $selected_count++;
+    }
+}
 $xml->XMLWriter()->startElement('accounts');
 $xml->XMLWriter()->startElement('account');
 $xml->XMLWriter()->writeAttribute('active', 1);
-$xml->XMLWriter()->writeAttribute('characters', $utils->CountAllCharacters());
-$xml->XMLWriter()->writeAttribute('selected', $utils->CountSelectedCharacters());
+$xml->XMLWriter()->writeAttribute('characters', count($my_characters));
+$xml->XMLWriter()->writeAttribute('selected', $selected_count);
 $xml->XMLWriter()->writeAttribute('username', strtoupper($_SESSION['username']));
 $xml->XMLWriter()->endElement();  //account
 $xml->XMLWriter()->endElement(); //accounts
 $xml->XMLWriter()->startElement('characters');
-$my_characters = $utils->GetAllCharacters();
 if($my_characters) {
     foreach($my_characters as $vault_character) {
         $xml->XMLWriter()->startElement('character');

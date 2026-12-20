@@ -236,6 +236,15 @@
     	<!-- show portrait based on level -->
 		<h5><xsl:value-of select="$loc/strs/character-select/str[@id='selectedCharacters']"/></h5>
     	<div class="select-charwrap">
+			<xsl:choose>
+				<xsl:when test="not($primChar)">
+					<div class="select-char1">
+						<div>
+							<h6><xsl:value-of select="$loc/strs/character-select/str[@id='noCharsAvailable']"/></h6>
+						</div>
+					</div>
+				</xsl:when>
+				<xsl:otherwise>
 			<div class="select-char1">
 				<div>
 					<xsl:choose>
@@ -268,6 +277,8 @@
 				</label>
 				</p>				
 			</div>
+				</xsl:otherwise>
+			</xsl:choose>
 			
 			<!-- list secondary characters -->
 			<xsl:call-template name="printSecondaryChars" />			
@@ -298,7 +309,7 @@
 
     <!-- show text to indicate empty character slots -->
     <xsl:choose>
-    	<xsl:when test="count(/page/characters/character/@selected) = '1'">         	
+    	<xsl:when test="count(/page/characters/character/@selected) &lt;= '1'">         	
         	<div class="select-char2"><h6><xsl:value-of select="$loc/strs/character-select/str[@id='availableSlot']"/></h6></div>
             <div class="select-char2"><h6><xsl:value-of select="$loc/strs/character-select/str[@id='availableSlot']"/></h6></div>
             <div class="select-char2"><h6><xsl:value-of select="$loc/strs/character-select/str[@id='availableSlot']"/></h6></div>

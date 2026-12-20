@@ -296,6 +296,57 @@ Class Utils {
             }
         }
         if(is_array($results)) {
+            if($results) {
+                // The character-select page (and the user menu) expect one
+                // primary character (selected = 1). On first login, or after
+                // the primary character was deleted, login_characters has no
+                // such row and the page rendered an empty primary box with
+                // empty slots. Promote the highest-level character for
+                // display in that case; it is persisted as soon as the user
+                // changes the selection. Existing secondary selections are
+                // preferred over unselected characters.
+                $primary = null;
+                foreach($results as $index => $character) {
+                    if(isset($character['selected']) && $character['selected'] == 1
+                        && ($primary === null || $character['level'] > $results[$primary]['level'])) {
+                        $primary = $index;
+                    }
+                }
+                if($primary === null) {
+                    foreach($results as $index => $character) {
+                        if(!isset($character['selected'])) {
+                            continue;
+                        }
+                        if($primary === null || $character['level'] > $results[$primary]['level']) {
+                            $primary = $index;
+                        }
+                    }
+                }
+                if($primary === null) {
+                    foreach($results as $index => $character) {
+                        if($primary === null || $character['level'] > $results[$primary]['level']) {
+                            $primary = $index;
+                        }
+                    }
+                }
+                foreach($results as $index => $character) {
+                    if($index === $primary) {
+                        $results[$index]['selected'] = 1;
+                    }
+                    elseif(isset($character['selected']) && $character['selected'] == 1) {
+                        // Duplicate primary rows: demote to secondary.
+                        $results[$index]['selected'] = 2;
+                    }
+                }
+                // Highest level first, so the list below the primary box
+                // starts with the most relevant characters.
+                usort($results, function($a, $b) {
+                    if($a['level'] != $b['level']) {
+                        return $b['level'] - $a['level'];
+                    }
+                    return strcmp($a['name'], $b['name']);
+                });
+            }
             return $results;
         }
         Armory::Log()->writeLog('%s : unable to find any character for account %d', __METHOD__, $_SESSION['accountId']);
