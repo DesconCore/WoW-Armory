@@ -9,10 +9,29 @@ reputation, guilds, arena teams and ladders, items and search.
 > again. Step 2 checked the queries against today's AzerothCore
 > database schema and ran the site against a test database: search,
 > guilds, arena teams/ladders, items, talents, achievements and the
-> site login (now SRP6, like AzerothCore accounts) work. The character
-> sheet still needs the `armory_character_stats` table filled by a
-> patched core, which a stock AzerothCore does not provide. Expect
-> rough edges until then.
+> site login (now SRP6, like AzerothCore accounts) work. Step 3 made
+> the character sheet work on a stock AzerothCore too: when the
+> patched-core `armory_character_stats` table is missing or empty,
+> the sheet is built from the standard `characters`,
+> `character_stats` (saved by the core on logout — see
+> `PlayerSave.Stats.*` in `worldserver.conf`) and `character_skills`
+> tables. In that mode, combat ratings (hit, crit, haste,
+> expertise, armor penetration, defense, dodge, parry, block,
+> resilience, spell hit/crit/haste and spell penetration),
+> weapon damage/speed (main hand, off hand and ranged, including
+> the attack-power bonus), equipment attribute bonuses and mana
+> regeneration are calculated from the equipped items in
+> `character_inventory` / `item_template`. Only base item stats
+> are summed: socketed gems and enchantments are stored as
+> SpellItemEnchantment IDs whose values live in client DBC data,
+> so they (and talent/buff rating contributions) are not
+> included, and the numbers are close estimates rather than
+> always exactly the in-game values. To have the main stats on
+> the sheet, enable stat saving in `worldserver.conf`, e.g.
+> `PlayerSave.Stats.MinLevel = 1` and
+> `PlayerSave.Stats.SaveOnlyOnLogout = 1`, so the core writes
+> `character_stats` when a player logs out. Expect rough edges
+> while the revival continues.
 
 ## Requirements
 

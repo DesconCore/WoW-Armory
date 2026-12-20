@@ -664,12 +664,12 @@ Class Utils {
      * @param    int $level
      * @return   array
      **/
-    public function GetRating($level)
+    public static function GetRating($level)
     {
         if (Armory::$cache->exists('rating'))
         {
             $rating = Armory::$cache->fetch('rating');
-            return $rating[$level];
+            return isset($rating[$level]) ? $rating[$level] : null;
         }
         else if (Armory::$cache->isEnabled())
         {
@@ -678,7 +678,7 @@ Class Utils {
                 $new_rating[$data['level']] = $data;
 
             Armory::$cache->store('rating', $new_rating, Armory::$cacheconfig['rating']);
-            return $new_rating[$level];
+            return isset($new_rating[$level]) ? $new_rating[$level] : null;
         }
 
         return Armory::$aDB->selectRow("SELECT * FROM `ARMORYDBPREFIX_rating` WHERE `level`=%d", $level);
@@ -752,16 +752,23 @@ Class Utils {
      * @param    object $db
      * @return   int
      **/
-    public function GetSpellBonusDamage($school, $guid, $db) {
+    public static function GetSpellBonusDamage($school, $guid, $db) {
         $field_done_pos = PLAYER_FIELD_MOD_DAMAGE_DONE_POS + $school+1;
         $field_done_neg = PLAYER_FIELD_MOD_DAMAGE_DONE_NEG + $school+1;
         $field_done_pct = PLAYER_FIELD_MOD_DAMAGE_DONE_PCT + $school+1;
+        $db->SkipNextError();
         $damage_done_pos = $db->selectCell("
         SELECT CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(`data`, ' ', %d), ' ', '-1') AS UNSIGNED)
             FROM `armory_character_stats`
                 WHERE `guid`=%d", $field_done_pos, $guid);
+        if($damage_done_pos === false || $damage_done_pos === null) {
+            // Stock AzerothCore: no patched-core table, use the spell
+            // power saved in `character_stats` (same for every school).
+            $db->SkipNextError();
+            $damage_done_pos = $db->selectCell("SELECT `spellPower` FROM `character_stats` WHERE `guid`=%d", $guid);
+        }
         unset($db);
-        return $damage_done_pos;
+        return $damage_done_pos ? $damage_done_pos : 0;
     }
 
     /**

@@ -451,15 +451,19 @@ Class Characters {
         }
         if($this->load_options['load_data'] == true) {
             // Character data required for character-sheet.xml page only.
+            // Prefer the patched-core table when it exists and has a row
+            // for this character; stock AzerothCore does not provide it,
+            // so fall back to the standard tables instead of failing.
+            $this->db->SkipNextError();
             $char_data = $this->db->selectRow("SELECT `data`, `save_date` FROM `armory_character_stats` WHERE `guid` = %d LIMIT 1", $player_data['guid']);
-            $this->lastUpdated = $char_data ? $char_data['save_date'] : null;
-            $this->char_data = $char_data ? $char_data['data'] : null;
-            if(!$this->char_data) {
-                Armory::Log()->writeError('%s : player %d (%s) has no data in `armory_character_stats` table (SQL update to Characters DB was not applied? / Character was not saved in game? / Server core was not patched?)', __METHOD__, $player_data['guid'], $player_data['name']);
-                unset($player_data);
-                return false;
+            if($char_data && !empty($char_data['data'])) {
+                $this->lastUpdated = $char_data['save_date'];
+                $this->char_data = $char_data['data'];
+                $this->HandleCharacterData();
             }
-            $this->HandleCharacterData();
+            else {
+                $this->BuildFallbackCharacterData($player_data);
+            }
         }
         // Can we display this character?
         if(!$this->IsCharacterFitsRequirements($player_data)) {
@@ -576,6 +580,311 @@ Class Characters {
                 break;
         }
         $this->character_title['titleId'] = $this->chosenTitle;
+        return true;
+    }
+
+    /**
+     * Builds the update-field array used by the character sheet from
+     * stock AzerothCore tables, for servers without a patched core.
+     * `character_stats` (saved by the core on logout, see
+     * PlayerSave.Stats.* in worldserver.conf) provides the main stats;
+     * `characters` and `character_skills` fill the rest. Combat
+     * ratings and weapon damage/speed are calculated from the
+     * equipped items (see ApplyFallbackEquipmentStats()).
+     * @category Characters class
+     * @access   private
+     * @param    array $player_data (by reference: health/power may be
+     *           raised to the saved maximums)
+     * @return   bool
+     **/
+    private function BuildFallbackCharacterData(&$player_data) {
+        $data = array_fill(0, PLAYER_END + 1, 0);
+        $float = function($value) {
+            $packed = unpack('L', pack('f', (float) $value));
+            return $packed[1];
+        };
+        $data[UNIT_FIELD_LEVEL] = (int) $player_data['level'];
+        $data[UNIT_FIELD_HEALTH] = (int) $player_data['health'];
+        $data[UNIT_FIELD_MAXHEALTH] = (int) $player_data['health'];
+        $data[UNIT_FIELD_POWER1] = (int) $player_data['power1'];
+        $data[UNIT_FIELD_MAXPOWER1] = (int) $player_data['power1'];
+        // Visible items from equipmentCache (entry/enchant pairs).
+        if(!empty($player_data['equipmentCache'])) {
+            $cache = explode(' ', $player_data['equipmentCache']);
+            for($i = 0; $i < 19; $i++) {
+                $data[PLAYER_VISIBLE_ITEM_1_ENTRYID + $i * 2] = isset($cache[$i * 2]) ? (int) $cache[$i * 2] : 0;
+                $data[PLAYER_VISIBLE_ITEM_1_ENCHANTMENT + $i * 2] = isset($cache[$i * 2 + 1]) ? (int) $cache[$i * 2 + 1] : 0;
+            }
+        }
+        // Skills, in the packed layout Utils::GetSkillInfo() expects.
+        $this->db->SkipNextError();
+        $skills = $this->db->select("SELECT `skill`, `value`, `max` FROM `character_skills` WHERE `guid` = %d LIMIT 128", $player_data['guid']);
+        if(is_array($skills)) {
+            foreach($skills as $i => $skill) {
+                $data[PLAYER_SKILL_INFO_1_1 + $i * 3] = (int) $skill['skill'];
+                $data[PLAYER_SKILL_INFO_1_1 + $i * 3 + 1] = ((int) $skill['max'] << 16) | (int) $skill['value'];
+            }
+        }
+        // Main stats saved by stock AzerothCore on logout.
+        $this->db->SkipNextError();
+        $stats = $this->db->selectRow("SELECT * FROM `character_stats` WHERE `guid` = %d LIMIT 1", $player_data['guid']);
+        if($stats) {
+            $data[UNIT_FIELD_MAXHEALTH] = (int) $stats['maxhealth'];
+            $data[UNIT_FIELD_HEALTH] = (int) $stats['maxhealth'];
+            if($stats['maxhealth'] > 0) {
+                $player_data['health'] = (int) $stats['maxhealth'];
+            }
+            for($i = 1; $i <= 7; $i++) {
+                $data[UNIT_FIELD_MAXPOWER1 + $i - 1] = (int) $stats['maxpower' . $i];
+            }
+            if($stats['maxpower1'] > 0) {
+                $player_data['power1'] = (int) $stats['maxpower1'];
+            }
+            $data[UNIT_FIELD_STAT0] = (int) $stats['strength'];
+            $data[UNIT_FIELD_STAT1] = (int) $stats['agility'];
+            $data[UNIT_FIELD_STAT2] = (int) $stats['stamina'];
+            $data[UNIT_FIELD_STAT3] = (int) $stats['intellect'];
+            $data[UNIT_FIELD_STAT4] = (int) $stats['spirit'];
+            $data[UNIT_FIELD_RESISTANCES] = (int) $stats['armor'];
+            $data[UNIT_FIELD_RESISTANCES + 1] = (int) $stats['resHoly'];
+            $data[UNIT_FIELD_RESISTANCES + 2] = (int) $stats['resFire'];
+            $data[UNIT_FIELD_RESISTANCES + 3] = (int) $stats['resNature'];
+            $data[UNIT_FIELD_RESISTANCES + 4] = (int) $stats['resFrost'];
+            $data[UNIT_FIELD_RESISTANCES + 5] = (int) $stats['resShadow'];
+            $data[UNIT_FIELD_RESISTANCES + 6] = (int) $stats['resArcane'];
+            $data[PLAYER_BLOCK_PERCENTAGE] = $float($stats['blockPct']);
+            $data[PLAYER_DODGE_PERCENTAGE] = $float($stats['dodgePct']);
+            $data[PLAYER_PARRY_PERCENTAGE] = $float($stats['parryPct']);
+            $data[PLAYER_CRIT_PERCENTAGE] = $float($stats['critPct']);
+            $data[PLAYER_RANGED_CRIT_PERCENTAGE] = $float($stats['rangedCritPct']);
+            for($i = 1; $i <= 6; $i++) {
+                $data[PLAYER_SPELL_CRIT_PERCENTAGE1 + $i] = $float($stats['spellCritPct']);
+                $data[PLAYER_FIELD_MOD_DAMAGE_DONE_POS + $i] = (int) $stats['spellPower'];
+            }
+            $data[PLAYER_FIELD_MOD_HEALING_DONE_POS] = (int) $stats['spellPower'];
+            $data[UNIT_FIELD_ATTACK_POWER] = (int) $stats['attackPower'];
+            $data[UNIT_FIELD_RANGED_ATTACK_POWER] = (int) $stats['rangedAttackPower'];
+            $data[PLAYER_FIELD_CRIT_TAKEN_MELEE_RATING] = (int) $stats['resilience'];
+            $data[PLAYER_FIELD_CRIT_TAKEN_RANGED_RATING] = (int) $stats['resilience'];
+            $data[PLAYER_FIELD_CRIT_TAKEN_SPELL_RATING] = (int) $stats['resilience'];
+        }
+        else {
+            Armory::Log()->writeLog('%s : player %d (%s) has no `character_stats` row yet (stats are saved on logout); character sheet will show basic data only.', __METHOD__, $player_data['guid'], $player_data['name']);
+        }
+        $this->ApplyFallbackEquipmentStats($data, $player_data, $stats);
+        $this->char_data = $data;
+        $this->lastUpdated = time();
+        return true;
+    }
+
+    /**
+     * Fills combat ratings, weapon damage/speed, equipment attribute
+     * bonuses and mana regeneration in the fallback character sheet
+     * by summing the equipped items from stock AzerothCore tables
+     * (`character_inventory` + `item_instance` in the characters DB,
+     * `item_template` in the world DB).
+     *
+     * Only the base item stats are summed: socketed gems and
+     * enchantments are stored as SpellItemEnchantment IDs, whose
+     * values live in client DBC data the server database does not
+     * have, so they are not included. Talent/buff contributions to
+     * ratings are likewise not included. Weapon damage adds the
+     * attack-power bonus (AP / 14 * weapon speed) using the
+     * `character_stats` attack power when available; off-hand damage
+     * includes the standard 50% off-hand penalty. These are honest
+     * estimates, close to but not always exactly the in-game values.
+     * @category Characters class
+     * @access   private
+     * @param    array $data update-field array, modified in place
+     * @param    array $player_data row from `characters`
+     * @param    array|false $stats row from `character_stats`, if any
+     * @return   bool
+     **/
+    private function ApplyFallbackEquipmentStats(&$data, $player_data, $stats) {
+        $float = function($value) {
+            $packed = unpack('L', pack('f', (float) $value));
+            return $packed[1];
+        };
+        $this->db->SkipNextError();
+        $inventory = $this->db->select(
+            "SELECT `slot`, `item_template` FROM `character_inventory`
+             WHERE `guid` = %d AND `bag` = 0 AND `slot` < %d",
+            $player_data['guid'], INV_MAX);
+        if(!is_array($inventory) || !$inventory) {
+            return false;
+        }
+        $entries = array();
+        $slot_entry = array();
+        foreach($inventory as $row) {
+            $entry = (int) $row['item_template'];
+            if($entry > 0) {
+                $entries[$entry] = $entry;
+                $slot_entry[(int) $row['slot']] = $entry;
+            }
+        }
+        if(!$entries) {
+            return false;
+        }
+        $stat_columns = '';
+        for($i = 1; $i <= 10; $i++) {
+            $stat_columns .= ", `stat_type{$i}`, `stat_value{$i}`";
+        }
+        Armory::$wDB->SkipNextError();
+        $items = Armory::$wDB->select(
+            "SELECT `entry`, `InventoryType`, `dmg_min1`, `dmg_max1`, `delay`, `block`{$stat_columns}
+             FROM `item_template` WHERE `entry` IN (" . implode(',', $entries) . ")");
+        if(!is_array($items) || !$items) {
+            return false;
+        }
+        $templates = array();
+        foreach($items as $item) {
+            $templates[(int) $item['entry']] = $item;
+        }
+        // ITEM_MOD_* => combat rating offsets (PLAYER_FIELD_COMBAT_RATING_1 + n).
+        // IDs confirmed against includes/defines.php (ITEM_MOD_* / CR_*).
+        $rating_map = array(
+            ITEM_MOD_DEFENSE_SKILL_RATING => array(CR_DEFENSE_SKILL),
+            ITEM_MOD_DODGE_RATING => array(CR_DODGE),
+            ITEM_MOD_PARRY_RATING => array(CR_PARRY),
+            ITEM_MOD_BLOCK_RATING => array(CR_BLOCK),
+            ITEM_MOD_HIT_MELEE_RATING => array(CR_HIT_MELEE),
+            ITEM_MOD_HIT_RANGED_RATING => array(CR_HIT_RANGED),
+            ITEM_MOD_HIT_SPELL_RATING => array(CR_HIT_SPELL),
+            ITEM_MOD_CRIT_MELEE_RATING => array(CR_CRIT_MELEE),
+            ITEM_MOD_CRIT_RANGED_RATING => array(CR_CRIT_RANGED),
+            ITEM_MOD_CRIT_SPELL_RATING => array(CR_CRIT_SPELL),
+            ITEM_MOD_HIT_TAKEN_MELEE_RATING => array(CR_HIT_TAKEN_MELEE),
+            ITEM_MOD_HIT_TAKEN_RANGED_RATING => array(CR_HIT_TAKEN_RANGED),
+            ITEM_MOD_HIT_TAKEN_SPELL_RATING => array(CR_HIT_TAKEN_SPELL),
+            ITEM_MOD_CRIT_TAKEN_MELEE_RATING => array(CR_CRIT_TAKEN_MELEE),
+            ITEM_MOD_CRIT_TAKEN_RANGED_RATING => array(CR_CRIT_TAKEN_RANGED),
+            ITEM_MOD_CRIT_TAKEN_SPELL_RATING => array(CR_CRIT_TAKEN_SPELL),
+            ITEM_MOD_HASTE_MELEE_RATING => array(CR_HASTE_MELEE),
+            ITEM_MOD_HASTE_RANGED_RATING => array(CR_HASTE_RANGED),
+            ITEM_MOD_HASTE_SPELL_RATING => array(CR_HASTE_SPELL),
+            ITEM_MOD_HIT_RATING => array(CR_HIT_MELEE, CR_HIT_RANGED, CR_HIT_SPELL),
+            ITEM_MOD_CRIT_RATING => array(CR_CRIT_MELEE, CR_CRIT_RANGED, CR_CRIT_SPELL),
+            ITEM_MOD_HIT_TAKEN_RATING => array(CR_HIT_TAKEN_MELEE, CR_HIT_TAKEN_RANGED, CR_HIT_TAKEN_SPELL),
+            ITEM_MOD_CRIT_TAKEN_RATING => array(CR_CRIT_TAKEN_MELEE, CR_CRIT_TAKEN_RANGED, CR_CRIT_TAKEN_SPELL),
+            ITEM_MOD_RESILIENCE_RATING => array(CR_CRIT_TAKEN_MELEE, CR_CRIT_TAKEN_RANGED, CR_CRIT_TAKEN_SPELL),
+            ITEM_MOD_HASTE_RATING => array(CR_HASTE_MELEE, CR_HASTE_RANGED, CR_HASTE_SPELL),
+            ITEM_MOD_EXPERTISE_RATING => array(CR_EXPERTISE),
+            ITEM_MOD_ARMOR_PENETRATION_RATING => array(CR_ARMOR_PENETRATION)
+        );
+        // ITEM_MOD_* => UNIT_FIELD_POSSTATn (equipment attribute bonus).
+        $attribute_map = array(
+            ITEM_MOD_STRENGTH => UNIT_FIELD_POSSTAT0,
+            ITEM_MOD_AGILITY => UNIT_FIELD_POSSTAT1,
+            ITEM_MOD_STAMINA => UNIT_FIELD_POSSTAT2,
+            ITEM_MOD_INTELLECT => UNIT_FIELD_POSSTAT3,
+            ITEM_MOD_SPIRIT => UNIT_FIELD_POSSTAT4
+        );
+        $ratings = array_fill(0, MAX_COMBAT_RATING, 0);
+        $attributes = array_fill(0, 5, 0);
+        $mana_regen = 0;      // ITEM_MOD_MANA_REGENERATION is per 5 seconds.
+        $spell_penetration = 0;
+        $block_value = 0;
+        foreach($slot_entry as $slot => $entry) {
+            if(!isset($templates[$entry])) {
+                continue;
+            }
+            $item = $templates[$entry];
+            for($i = 1; $i <= 10; $i++) {
+                $type = (int) $item['stat_type' . $i];
+                $value = (int) $item['stat_value' . $i];
+                if($type == 0 || $value == 0) {
+                    continue;
+                }
+                if(isset($rating_map[$type])) {
+                    foreach($rating_map[$type] as $offset) {
+                        $ratings[$offset] += $value;
+                    }
+                }
+                elseif(isset($attribute_map[$type])) {
+                    $attributes[$attribute_map[$type] - UNIT_FIELD_POSSTAT0] += $value;
+                }
+                elseif($type == ITEM_MOD_MANA_REGENERATION) {
+                    $mana_regen += $value;
+                }
+                elseif($type == ITEM_MOD_SPELL_PENETRATION) {
+                    $spell_penetration += $value;
+                }
+                elseif($type == ITEM_MOD_BLOCK_VALUE) {
+                    $block_value += $value;
+                }
+            }
+            if($slot == INV_OFF_HAND && (int) $item['block'] > 0) {
+                $block_value += (int) $item['block'];
+            }
+        }
+        for($offset = 0; $offset < MAX_COMBAT_RATING; $offset++) {
+            if($ratings[$offset] != 0) {
+                // Resilience from character_stats (already written
+                // above) is the real in-game value; keep it over the
+                // equipment-only sum when available.
+                $is_resilience = in_array($offset, array(CR_CRIT_TAKEN_MELEE, CR_CRIT_TAKEN_RANGED, CR_CRIT_TAKEN_SPELL));
+                if($is_resilience && $stats && (int) $stats['resilience'] > 0) {
+                    continue;
+                }
+                $data[PLAYER_FIELD_COMBAT_RATING_1 + $offset] = $ratings[$offset];
+            }
+        }
+        // The sheet's expertise display reads the main-hand weapon
+        // skill rating field; mirror the expertise rating there so
+        // it shows instead of 0 in fallback mode.
+        if($ratings[CR_EXPERTISE] != 0) {
+            $data[PLAYER_FIELD_COMBAT_RATING_1 + CR_WEAPON_SKILL_MAINHAND] = $ratings[CR_EXPERTISE];
+        }
+        for($i = 0; $i < 5; $i++) {
+            if($attributes[$i] != 0) {
+                $data[UNIT_FIELD_POSSTAT0 + $i] = $float($attributes[$i]);
+            }
+        }
+        if($mana_regen != 0) {
+            // Sheet multiplies these fields by 5 for display.
+            $data[UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER] = $float($mana_regen / 5);
+            $data[UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER] = $float($mana_regen / 5);
+        }
+        if($spell_penetration != 0) {
+            $data[PLAYER_FIELD_MOD_TARGET_RESISTANCE] = $spell_penetration;
+        }
+        if($ratings[CR_ARMOR_PENETRATION] != 0) {
+            $data[PLAYER_FIELD_MOD_TARGET_PHYSICAL_RESISTANCE] = $ratings[CR_ARMOR_PENETRATION];
+        }
+        if($block_value != 0) {
+            $data[PLAYER_SHIELD_BLOCK] = $block_value;
+        }
+        // Fill visible-item entries the equipmentCache did not have
+        // (the ranged damage display checks the ranged slot entry).
+        foreach($slot_entry as $slot => $entry) {
+            $field = PLAYER_VISIBLE_ITEM_1_ENTRYID + $slot * 2;
+            if(empty($data[$field])) {
+                $data[$field] = $entry;
+            }
+        }
+        // Weapon damage/speed for main hand, off hand and ranged.
+        $attack_power = $stats ? (int) $stats['attackPower'] : 0;
+        $ranged_attack_power = $stats ? (int) $stats['rangedAttackPower'] : 0;
+        $weapons = array(
+            INV_MAIN_HAND => array(UNIT_FIELD_MINDAMAGE, UNIT_FIELD_MAXDAMAGE, UNIT_FIELD_BASEATTACKTIME, $attack_power, 1.0),
+            INV_OFF_HAND => array(UNIT_FIELD_MINOFFHANDDAMAGE, UNIT_FIELD_MAXOFFHANDDAMAGE, UNIT_FIELD_BASEATTACKTIME + 1, $attack_power, 0.5),
+            INV_RANGED_RELIC => array(UNIT_FIELD_MINRANGEDDAMAGE, UNIT_FIELD_MAXRANGEDDAMAGE, UNIT_FIELD_RANGEDATTACKTIME, $ranged_attack_power, 1.0)
+        );
+        foreach($weapons as $slot => $fields) {
+            if(!isset($slot_entry[$slot]) || !isset($templates[$slot_entry[$slot]])) {
+                continue;
+            }
+            $weapon = $templates[$slot_entry[$slot]];
+            $delay = (int) $weapon['delay'];
+            if($delay <= 0 || (float) $weapon['dmg_max1'] <= 0) {
+                continue;
+            }
+            list($min_field, $max_field, $time_field, $power, $penalty) = $fields;
+            $ap_bonus = $power / 14 * ($delay / 1000);
+            $data[$min_field] = $float(((float) $weapon['dmg_min1'] + $ap_bonus) * $penalty);
+            $data[$max_field] = $float(((float) $weapon['dmg_max1'] + $ap_bonus) * $penalty);
+            $data[$time_field] = $float($delay);
+        }
         return true;
     }
 
@@ -2016,9 +2325,8 @@ Class Characters {
     private function GetCharacterMainHandMeleeSkill() {
         $tmp_stats = array();
         $rating    = $this->SetRating();
-        $character_data = $this->db->selectCell("SELECT `data` FROM `armory_character_stats` WHERE `guid`=%d", $this->guid);
         $tmp_stats['melee_skill_id'] = Utils::GetSkillIDFromItemID($this->GetCharacterEquip('mainhand'));
-        $tmp_stats['melee_skill'] = Utils::GetSkillInfo($tmp_stats['melee_skill_id'], $character_data);
+        $tmp_stats['melee_skill'] = Utils::GetSkillInfo($tmp_stats['melee_skill_id'], is_array($this->char_data) ? $this->char_data : array());
         $tmp_stats['rating'] = $this->GetDataField(PLAYER_FIELD_COMBAT_RATING_1+20);
         $tmp_stats['additional'] = $tmp_stats['rating']/Utils::GetRatingCoefficient($rating, 2);
         $buff = $tmp_stats['melee_skill'][4]+$tmp_stats['melee_skill'][5]+intval($tmp_stats['additional']);
@@ -2056,10 +2364,10 @@ Class Characters {
         $tmp_stats['max'] = Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXDAMAGE), 0);
         $tmp_stats['speed'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_BASEATTACKTIME), 2) / 1000, 2);
         $tmp_stats['melee_dmg'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
-        $tmp_stats['dps'] = round((max($tmp_stats['melee_dmg'], 1) / $tmp_stats['speed']), 1);
         if($tmp_stats['speed'] < 0.1) {
             $tmp_stats['speed'] = 0.1;
         }
+        $tmp_stats['dps'] = $tmp_stats['melee_dmg'] > 0 ? round(($tmp_stats['melee_dmg'] / $tmp_stats['speed']), 1) : 0;
         $player_stats = array(
             'dps'     => $tmp_stats['dps'],
             'max'     => $tmp_stats['max'],
@@ -2079,7 +2387,24 @@ Class Characters {
      * @todo     correctly handle this stat
      **/
     private function GetCharacterOffHandMeleeDamage() {
-        return array('speed' => 0, 'min' => 0, 'max'  => 0, 'percent' => 0, 'dps' => '0.0');
+        $tmp_stats = array();
+        $tmp_stats['min'] = Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINOFFHANDDAMAGE), 0);
+        $tmp_stats['max'] = Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXOFFHANDDAMAGE), 0);
+        $tmp_stats['speed'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_BASEATTACKTIME + 1), 2) / 1000, 2);
+        $tmp_stats['melee_dmg'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
+        if($tmp_stats['speed'] < 0.1) {
+            $tmp_stats['speed'] = $tmp_stats['melee_dmg'] > 0 ? 0.1 : 0;
+        }
+        $tmp_stats['dps'] = ($tmp_stats['melee_dmg'] > 0 && $tmp_stats['speed'] > 0) ? round(($tmp_stats['melee_dmg'] / $tmp_stats['speed']), 1) : '0.0';
+        $player_stats = array(
+            'dps'     => $tmp_stats['dps'],
+            'max'     => $tmp_stats['max'],
+            'min'     => $tmp_stats['min'],
+            'percent' => 0,
+            'speed'   => $tmp_stats['speed']
+        );
+        unset($tmp_stats);
+        return $player_stats;
     }
 
     /**
@@ -2106,7 +2431,13 @@ Class Characters {
      * @todo     correctly handle this stat
      **/
     private function GetCharacterOffHandMeleeHaste() {
-        return array('hastePercent' => 0, 'hasteRating' => 0, 'value' => 0);
+        $tmp_stats = array();
+        $rating    = $this->SetRating();
+        $tmp_stats['value'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_BASEATTACKTIME + 1), 2) / 1000, 2);
+        $tmp_stats['hasteRating'] = $this->GetDataField(PLAYER_FIELD_COMBAT_RATING_1 + 17);
+        $tmp_stats['hastePercent'] = round($tmp_stats['hasteRating'] / Utils::GetRatingCoefficient($rating, 19), 2);
+        unset($rating);
+        return $tmp_stats;
     }
 
     /**
@@ -2204,7 +2535,7 @@ Class Characters {
             if($tmp_stats['speed'] < 0.1) {
                 $tmp_stats['speed'] = 0.1;
             }
-            $tmp_stats['dps'] = round((max($tmp_stats['ranged_dps'], 1) / $tmp_stats['speed']));
+            $tmp_stats['dps'] = $tmp_stats['ranged_dps'] > 0 ? round(($tmp_stats['ranged_dps'] / $tmp_stats['speed'])) : 0;
         }
         $player_stats = array(
             'speed'   => $tmp_stats['speed'],
@@ -2420,7 +2751,7 @@ Class Characters {
      * @todo     correctly handle this stat
      **/
     private function GetCharacterSpellPenetration() {
-        return array('value' => 0);
+        return array('value' => abs($this->GetDataField(PLAYER_FIELD_MOD_TARGET_RESISTANCE)));
     }
 
     /**
@@ -2449,9 +2780,9 @@ Class Characters {
         $rating    = $this->SetRating();
         $gskill    = $this->db->selectRow("SELECT * FROM `character_skills` WHERE `guid`=%d AND `skill`=95", $this->guid);
         $tmp_value = $this->GetDataField(PLAYER_FIELD_COMBAT_RATING_1 + 1);
-        $tmp_stats['defense_rating_skill'] = $gskill['value'];
+        $tmp_stats['defense_rating_skill'] = $gskill ? $gskill['value'] : 0;
         $tmp_stats['plusDefense'] = round($tmp_value / Utils::GetRatingCoefficient($rating, 2));
-        $tmp_stats['value'] = $gskill['value'];
+        $tmp_stats['value'] = $gskill ? $gskill['value'] : 0;
         $tmp_stats['rating'] = $tmp_value;
         $tmp_stats['increasePercent'] = DODGE_PARRY_BLOCK_PERCENT_PER_DEFENSE * ($tmp_stats['rating'] - $this->level * 5);
         $tmp_stats['decreasePercent'] = $tmp_stats['increasePercent'];
@@ -2858,6 +3189,9 @@ Class Characters {
             'g2' => $item->GetSocketInfo(3)
         );
         $durability = $item->GetItemDurability();
+        if(!is_array($durability)) {
+            $durability = array('current' => 0, 'max' => 0);
+        }
         $item_data = Armory::$wDB->selectRow("SELECT `name`, `displayid`, `ItemLevel`, `Quality` FROM `item_template` WHERE `entry`=%d", $item->GetEntry());
         $enchantment = $item->GetEnchantmentId();
         $originalSpell = 0;
@@ -2895,7 +3229,7 @@ Class Characters {
         );
         if(is_array($gems)) {
             for($i = 0; $i < 3; $i++) {
-                if($gems['g' . $i]['item'] > 0) {
+                if(isset($gems['g' . $i]['item']) && $gems['g' . $i]['item'] > 0) {
                     $item_info['gem' . $i . 'Id'] = $gems['g' . $i]['item'];
                     $item_info['gemIcon' . $i ] = $gems['g' . $i]['icon'];
                 }
