@@ -79,8 +79,10 @@ reputation, guilds, arena teams and ladders, items and search.
 3. Make sure the web server can write to the `cache` folder. When
    updating an existing install, clear the `cache` folder once so old
    cached XML pages are rebuilt as HTML.
-4. For the 3D viewer, see `3DViewer_info.txt`. Note that it is based on
-   Flash, which modern browsers no longer run.
+4. Nothing else to install for the character sheet: it shows a paperdoll
+   portrait with the equipped items around it, using images already in
+   this repository. The old Flash 3D model viewer is no longer used
+   (`3DViewer_info.txt` only describes that removed viewer).
 
 ## Notes
 
