@@ -270,6 +270,12 @@ Class Arenateams {
      * @return   array
      **/
     public function BuildArenaLadderList($type, $page, $num = false, $order = 'rating', $sort = 'ASC') {
+        // RANK is a reserved word in MySQL 8, so ordering by the
+        // bare column name is a syntax error there; order by the
+        // quoted ranking alias the queries below select instead.
+        if($order === 'rank') {
+            $order = '`ranking`';
+        }
         if($num == true) {
             $summary = 0;
             foreach(Armory::$realmData as $realm_info) {
