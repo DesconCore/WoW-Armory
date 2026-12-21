@@ -2640,8 +2640,8 @@ Class Characters {
      **/
     private function GetCharacterMainHandMeleeDamage() {
         $tmp_stats = array();
-        $tmp_stats['min'] = Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINDAMAGE), 0);
-        $tmp_stats['max'] = Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXDAMAGE), 0);
+        $tmp_stats['min'] = floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINDAMAGE), 0));
+        $tmp_stats['max'] = floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXDAMAGE), 0));
         $tmp_stats['speed'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_BASEATTACKTIME), 2) / 1000, 2);
         $tmp_stats['melee_dmg'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
         if($tmp_stats['speed'] < 0.1) {
@@ -2668,8 +2668,8 @@ Class Characters {
      **/
     private function GetCharacterOffHandMeleeDamage() {
         $tmp_stats = array();
-        $tmp_stats['min'] = Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINOFFHANDDAMAGE), 0);
-        $tmp_stats['max'] = Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXOFFHANDDAMAGE), 0);
+        $tmp_stats['min'] = floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINOFFHANDDAMAGE), 0));
+        $tmp_stats['max'] = floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXOFFHANDDAMAGE), 0));
         $tmp_stats['speed'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_BASEATTACKTIME + 1), 2) / 1000, 2);
         $tmp_stats['melee_dmg'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
         if($tmp_stats['speed'] < 0.1) {
@@ -2803,8 +2803,8 @@ Class Characters {
         // Show the ranged weapon whenever damage/speed fields are
         // present, even if the visible-item entry is missing or does
         // not map to a weapon skill (wands, relics, custom items).
-        $tmp_stats['min'] =  Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINRANGEDDAMAGE), 0);
-        $tmp_stats['max'] =  Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXRANGEDDAMAGE), 0);
+        $tmp_stats['min'] =  floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINRANGEDDAMAGE), 0));
+        $tmp_stats['max'] =  floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXRANGEDDAMAGE), 0));
         $tmp_stats['speed'] = round( Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_RANGEDATTACKTIME), 2)/1000, 2);
         $tmp_stats['ranged_dps'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
         if($tmp_stats['speed'] < 0.1) {
