@@ -729,16 +729,7 @@
 					</xsl:variable>
 						
 					<div class="rank-num" id="arenarank2_{$teamSize}">
-						<xsl:call-template name="flash">
-							<xsl:with-param name="id" select="concat('arenarank2_',$teamSize)"/>
-							<xsl:with-param name="src" select="'images/rank.swf'"/>
-							<xsl:with-param name="wmode" select="'transparent'"/>
-							<xsl:with-param name="width" select="'100'"/>
-							<xsl:with-param name="height" select="'40'"/>
-							<xsl:with-param name="quality" select="'best'"/>
-							<xsl:with-param name="flashvars" select="concat('rankNum=', $standingTxt)"/>
-							<xsl:with-param name="noflash" select="concat('&lt;div class=teamicon-noflash&gt;&lt;a target=_blank href=http://www.adobe.com/shockwave/download/download.cgi?P1_Prod_Version=ShockwaveFlash&gt;&lt;img src=images/',$lang,'/getflash.png class=p/&gt;&lt;/a&gt;&lt;/div&gt;')"/>
-						</xsl:call-template>
+						<xsl:if test="$standingTxt != ''"><div class="teamstanding-noflash" style="text-align:center;"><xsl:value-of select="$standingTxt" /></div></xsl:if>
 					</div>
 					
 				</div>				

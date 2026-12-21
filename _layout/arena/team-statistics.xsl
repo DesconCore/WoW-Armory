@@ -144,16 +144,7 @@
             </div>
             <div class="rank-num" style="padding-top: 5px;">
                 <xsl:attribute name="id">arenarank<xsl:value-of select="@size"/></xsl:attribute>
-                    <xsl:call-template name="flash">
-                    <xsl:with-param name="id" select="concat('arenarank', @size)"/>
-                    <xsl:with-param name="src" select="'images/rank.swf'"/>
-                    <xsl:with-param name="wmode" select="'transparent'"/>
-                    <xsl:with-param name="width" select="'100'"/>
-                    <xsl:with-param name="height" select="'50'"/>
-                    <xsl:with-param name="quality" select="'best'"/>
-                    <xsl:with-param name="noflash" select="concat('&lt;div class=teamstanding-noflash&gt;',$standingPrint,'&lt;/div&gt;')"/>
-                    <xsl:with-param name="flashvars" select="concat('rankNum=', $standingPrint)"/>
-                </xsl:call-template>
+                    <div class="teamstanding-noflash" style="text-align:center;"><xsl:value-of select="$standingPrint" /></div>
             </div>
             <div class="arenaBadge-icon">
                 <xsl:attribute name="style">

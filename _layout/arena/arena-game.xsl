@@ -97,17 +97,7 @@
 		<div class="arenareport-header-double-moldingleft">
             <div class="arenareport-header-double-flash-l">
                 <xsl:attribute name="id">teamiconWinner</xsl:attribute>
-                <xsl:call-template name="flash">
-                    <xsl:with-param name="id" select="'teamiconWinner'"/>
-                    <xsl:with-param name="src" select="'images/icons/team/pvpemblems.swf'"/>
-                    <xsl:with-param name="bgcolor" select="concat('#',$pathWinner/@emblemBackground)"/>
-                    <xsl:with-param name="wmode" select="'transparent'"/>
-                    <xsl:with-param name="width" select="'78'"/>
-                    <xsl:with-param name="height" select="'78'"/>
-                    <xsl:with-param name="quality" select="'high'"/>
-                    <xsl:with-param name="noflash" select="concat('&lt;div class=teamicon-noflash&gt;&lt;a target=_blank href=http://www.adobe.com/shockwave/download/download.cgi?P1_Prod_Version=ShockwaveFlash&gt;&lt;img src=images/',$lang,'/getflash.png class=p/&gt;&lt;/a&gt;&lt;/div&gt;')"/>
-                    <xsl:with-param name="flashvars" select="concat('totalIcons=1&#38;totalIcons=1&#38;startPointX=4&#38;initScale=100&#38;overScale=100&#38;largeIcon=1&#38;iconColor1=',$pathWinner/@emblemIconColor,'&#38;iconName1=images/icons/team/pvp-banner-emblem-',$pathWinner/@emblemIconStyle,'.png&#38;bgColor1=',$pathWinner/@emblemBackground,'&#38;borderColor1=',$pathWinner/@emblemBorderColor,'&#38;teamUrl1=')"/>
-                </xsl:call-template>
+                <div style="width:72px;height:72px;margin:3px;box-sizing:border-box;background-color:#{substring($pathWinner/@emblemBackground,3)};border:3px solid #{substring($pathWinner/@emblemBorderColor,3)};border-radius:6px;"><div style="width:100%;height:100%;background-color:#{substring($pathWinner/@emblemIconColor,3)};-webkit-mask-image:url(images/icons/team/pvp-banner-emblem-{$pathWinner/@emblemIconStyle}.png);-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;mask-image:url(images/icons/team/pvp-banner-emblem-{$pathWinner/@emblemIconStyle}.png);mask-size:contain;mask-repeat:no-repeat;mask-position:center;"></div></div>
             </div>
             <div class="arenareport-header-double-rating-l">+<xsl:value-of select="$pathWinner/@ratingDelta" /></div>
             <div class="arenareport-header-double-ratingnew-l"><xsl:value-of select="$pathWinner/@ratingNew" /></div>
@@ -128,17 +118,7 @@
 			<div class="reldiv">
 				<div class="arenareport-header-double-flash-r">
 					<xsl:attribute name="id">teamiconLoser</xsl:attribute>
-					<xsl:call-template name="flash">
-						<xsl:with-param name="id" select="'teamiconLoser'"/>
-						<xsl:with-param name="src" select="'images/icons/team/pvpemblems.swf'"/>
-						<xsl:with-param name="bgcolor" select="concat('#',$pathLoser/@emblemBackground)"/>
-						<xsl:with-param name="wmode" select="'transparent'"/>
-						<xsl:with-param name="width" select="'78'"/>
-						<xsl:with-param name="height" select="'78'"/>
-						<xsl:with-param name="quality" select="'high'"/>
-						<xsl:with-param name="noflash" select="concat('&lt;div class=teamicon-noflash&gt;&lt;a target=_blank href=http://www.adobe.com/shockwave/download/download.cgi?P1_Prod_Version=ShockwaveFlash&gt;&lt;img src=images/',$lang,'/getflash.png class=p/&gt;&lt;/a&gt;&lt;/div&gt;')"/>
-						<xsl:with-param name="flashvars" select="concat('totalIcons=1&#38;totalIcons=1&#38;startPointX=4&#38;initScale=100&#38;overScale=100&#38;largeIcon=1&#38;iconColor1=',$pathLoser/@emblemIconColor,'&#38;iconName1=images/icons/team/pvp-banner-emblem-',$pathLoser/@emblemIconStyle,'.png&#38;bgColor1=',$pathLoser/@emblemBackground,'&#38;borderColor1=',$pathLoser/@emblemBorderColor,'&#38;teamUrl1=')"/>
-					</xsl:call-template>
+					<div style="width:72px;height:72px;margin:3px;box-sizing:border-box;background-color:#{substring($pathLoser/@emblemBackground,3)};border:3px solid #{substring($pathLoser/@emblemBorderColor,3)};border-radius:6px;"><div style="width:100%;height:100%;background-color:#{substring($pathLoser/@emblemIconColor,3)};-webkit-mask-image:url(images/icons/team/pvp-banner-emblem-{$pathLoser/@emblemIconStyle}.png);-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;mask-image:url(images/icons/team/pvp-banner-emblem-{$pathLoser/@emblemIconStyle}.png);mask-size:contain;mask-repeat:no-repeat;mask-position:center;"></div></div>
 				</div>
 				<div class="arenareport-header-double-rating-r"><xsl:value-of select = "$pathLoser/@ratingDelta" /></div>
 				<div class="arenareport-header-double-ratingnew-r"><xsl:value-of select = "$pathLoser/@ratingNew" /></div>

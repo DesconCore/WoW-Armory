@@ -194,34 +194,7 @@
 		</div>
 		
 
-        <div id="arenaFlashOuter">	
-            <xsl:call-template name="flash">
-                <xsl:with-param name="id" select="'arenaflash'"/>
-                <xsl:with-param name="src" select="'_flash/graph.swf'"/>
-                <xsl:with-param name="base" select="''"/>
-                <xsl:with-param name="wmode" select="'transparent'"/>
-                <xsl:with-param name="width" select="'875'"/>
-                <xsl:with-param name="height" select="'470'"/>
-                <xsl:with-param name="quality" select="'autohigh'"/>
-                <xsl:with-param name="flashvars" select="concat('arenaSeason=', $season, '&amp;teamSize=', 
-					/page/gameListingChart/arenaTeam/@teamSize, '&amp;teamRealm=', 
-					/page/gameListingChart/arenaTeam/@realm,'&amp;teamName=',/page/gameListingChart/arenaTeam/@name)"/>
-                <xsl:with-param name="noflash" select="concat('&lt;div class=teamicon-noflash&gt;&lt;a target=_blank href=http://www.adobe.com/shockwave/download/download.cgi?P1_Prod_Version=ShockwaveFlash&gt;&lt;img src=images/',$lang,'/getflash.png class=p/&gt;&lt;/a&gt;&lt;/div&gt;')"/>
-            </xsl:call-template>
-        </div>
-
-    
-        <div id="graphBottom">
-            <a id="matchHighlight" class="detailsBlueItalic" style="margin: 0 25px 0 0; display: none;" href="javascript:FnClearHighlightInFlash();">
-                <xsl:value-of select="$loc/strs/arenaReport/str[@id='clearmatchhighlight']"/>
-            </a>
-            <a class="detailsBlueItalic" style="margin: 0 15px 0 0;" href="javascript:FnViewRecentInFlash();">
-                <xsl:value-of select="$loc/strs/arenaReport/str[@id='viewrecentgames']"/>
-            </a>
-            <a class="detailsBlueItalic" style="margin: 0 15px 0 0;" href="javascript:FnViewSeasonInFlash();">
-                <xsl:value-of select="$loc/strs/arenaReport/str[@id='viewcompleteseason']"/>
-            </a>
-        </div>
+        <div id="graphNone">The rating graph used to be drawn with Flash, which browsers no longer run. The match table below lists the games instead.</div>
 	</div>
 
     <div id="matchHolder">

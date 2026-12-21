@@ -438,9 +438,6 @@
 							<a href="javascript:;" onclick="arenaLadder.toggleSort('name')">
 								<xsl:value-of select="$loc/strs/arena/str[@id='team-name']" /><span class='sortArw' />
 							</a>
-							<div id="teamIconBoxContainer">
-								<div id="teamIconBox" style="position:absolute; z-index: 2000; zoom: 1;" />
-							</div>
 						</th>
 						<th style="width: 250px;">
 							<xsl:if test="@sortField = 'realm'">
@@ -487,9 +484,9 @@
 				<tbody>
 					<xsl:for-each select="arenaTeams/arenaTeam">
 						<xsl:variable name="factionTxt" select="$loc/strs/unsorted/str[@id=concat('armory.labels.faction.',current()/@factionId)]" />
-						<tr onmouseover="popIconLarge('teamIconBoxFlash','iconObject{position()}')" onmouseout="popIconSmall('teamIconBoxFlash','iconObject{position()}')">
+						<tr>
 							<td class="rightNum" style="font-weight: bold;"><xsl:value-of select="@ranking" /></td>
-							<td style="padding-left: 40px;"><a href="team-info.xml?{@realmUrl}"><xsl:value-of select="@name" /></a></td>
+							<td><div style="display:inline-block;vertical-align:middle;margin:0 6px 0 0;width:24px;height:24px;box-sizing:border-box;background-color:#{substring(emblem/@background,3)};border:3px solid #{substring(emblem/@borderColor,3)};border-radius:6px;"><div style="width:100%;height:100%;background-color:#{substring(emblem/@iconColor,3)};-webkit-mask-image:url(images/icons/team/pvp-banner-emblem-{emblem/@iconStyle}.png);-webkit-mask-size:contain;-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;mask-image:url(images/icons/team/pvp-banner-emblem-{emblem/@iconStyle}.png);mask-size:contain;mask-repeat:no-repeat;mask-position:center;"></div></div><a href="team-info.xml?{@realmUrl}"><xsl:value-of select="@name" /></a></td>
 							<td style="white-space: nowrap"><xsl:value-of select="@realm" /></td>
 							<td class="centNum"><img class="staticTip" onmouseover="setTipText('{$factionTxt}');" src="images/icons/faction/icon-{@factionId}.gif" /></td>
 							<td class="rightNum" style="font-weight: bold; color: #678705;"><xsl:value-of select="@seasonGamesWon" /></td>
@@ -502,22 +499,7 @@
 		</div>
 	</div>
 	
-	<xsl:if test="$numArenaTeams &gt; 0">
-		<script type="text/javascript">
-			var flashVarsString="totalIcons=<xsl:value-of select="$numArenaTeams" />&#38;initScale=35&#38;overScale=100&#38;overModifierX=0&#38;overModifierY=0&#38;startPointX=43&#38;";
-	
-			<xsl:for-each select="arenaTeams/arenaTeam">
-				<xsl:variable name="positionNum" select="position()" />			
-				var encodedRealm=encodeURI("<xsl:value-of select="@realm"/>");
-				flashVarsString+="iconName<xsl:value-of select="$positionNum"/>=images/icons/team/pvp-banner-emblem-<xsl:value-of select="emblem/@iconStyle"/>.png&#38;iconColor<xsl:value-of select="$positionNum"/>=<xsl:value-of select="emblem/@iconColor"/>&#38;bgColor<xsl:value-of select="$positionNum"/>=<xsl:value-of select="emblem/@background"/>&#38;borderColor<xsl:value-of select="$positionNum"/>=<xsl:value-of select="emblem/@borderColor"/>&#38;teamUrl<xsl:value-of select="$positionNum"/>=team-info.xml?r="+encodedRealm+"%26ts=<xsl:value-of select="@size"/>%26t=<xsl:value-of select="@name"/>&#38;";
-			</xsl:for-each>
-			
-			var heightCalc=(<xsl:value-of select="$numArenaTeams" />*28)+10;
-			if(heightCalc &lt; 100) heightCalc = 100;		
-			
-			printFlash('teamIconBox', 'images/icons/team/pvpemblems.swf', 'transparent', '', '#000000', '76', heightCalc, 'high', '', flashVarsString, '');	
-		</script>
-	</xsl:if>	
+		
 	
 </xsl:template>
 
