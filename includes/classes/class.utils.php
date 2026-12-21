@@ -805,8 +805,13 @@ Class Utils {
     public static function GetSpellBonusDamage($school, $guid, $db) {
         // Spell power saved by the core in `character_stats`
         // (same value for every school).
+        // Prefer the exact value saved by mod-armory when present.
         $db->SkipNextError();
-        $damage_done_pos = $db->selectCell("SELECT `spellPower` FROM `character_stats` WHERE `guid`=%d", $guid);
+        $damage_done_pos = $db->selectCell("SELECT `spellPower` FROM `armory_character_stats` WHERE `guid`=%d", $guid);
+        if(!$damage_done_pos) {
+            $db->SkipNextError();
+            $damage_done_pos = $db->selectCell("SELECT `spellPower` FROM `character_stats` WHERE `guid`=%d", $guid);
+        }
         unset($db);
         return $damage_done_pos ? $damage_done_pos : 0;
     }
