@@ -2611,15 +2611,16 @@ Class Characters {
         $rating    = $this->SetRating();
         $tmp_stats['melee_skill_id'] = Utils::GetSkillIDFromItemID($this->GetCharacterEquip('mainhand'));
         $tmp_stats['melee_skill'] = Utils::GetSkillInfo($tmp_stats['melee_skill_id'], is_array($this->char_data) ? $this->char_data : array());
-        $tmp_stats['rating'] = $this->GetDataField(PLAYER_FIELD_COMBAT_RATING_1+20);
-        $tmp_stats['additional'] = $tmp_stats['rating']/Utils::GetRatingCoefficient($rating, 2);
-        $buff = $tmp_stats['melee_skill'][4]+$tmp_stats['melee_skill'][5]+intval($tmp_stats['additional']);
-        $tmp_stats['value'] = $tmp_stats['melee_skill'][2]+$buff;
+        // Expertise points, like the in-game sheet: expertise rating
+        // converted at the level's rating-per-point coefficient.
+        $tmp_stats['rating'] = $this->GetDataField(PLAYER_FIELD_COMBAT_RATING_1+CR_EXPERTISE);
+        $tmp_stats['additional'] = floor($tmp_stats['rating']/Utils::GetRatingCoefficient($rating, 24));
+        $tmp_stats['value'] = $tmp_stats['additional'];
         $player_stats = array(
             'value'      => $tmp_stats['value'],
             'rating'     => $tmp_stats['rating'],
             'additional' => $tmp_stats['additional'],
-            'percent'    => '0.00'
+            'percent'    => number_format($tmp_stats['value'] * 0.25, 2)
         );
         unset($tmp_stats, $rating);
         return $player_stats;
@@ -2645,7 +2646,7 @@ Class Characters {
     private function GetCharacterMainHandMeleeDamage() {
         $tmp_stats = array();
         $tmp_stats['min'] = floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINDAMAGE), 2));
-        $tmp_stats['max'] = floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXDAMAGE), 2));
+        $tmp_stats['max'] = ceil(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXDAMAGE), 2));
         $tmp_stats['speed'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_BASEATTACKTIME), 2) / 1000, 2);
         $tmp_stats['melee_dmg'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
         if($tmp_stats['speed'] < 0.1) {
@@ -2673,7 +2674,7 @@ Class Characters {
     private function GetCharacterOffHandMeleeDamage() {
         $tmp_stats = array();
         $tmp_stats['min'] = floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINOFFHANDDAMAGE), 2));
-        $tmp_stats['max'] = floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXOFFHANDDAMAGE), 2));
+        $tmp_stats['max'] = ceil(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXOFFHANDDAMAGE), 2));
         $tmp_stats['speed'] = round(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_BASEATTACKTIME + 1), 2) / 1000, 2);
         $tmp_stats['melee_dmg'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
         if($tmp_stats['speed'] < 0.1) {
