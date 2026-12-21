@@ -753,7 +753,7 @@ Class Characters {
         }
         Armory::$wDB->SkipNextError();
         $items = Armory::$wDB->select(
-            "SELECT `entry`, `class`, `InventoryType`, `subclass`, `dmg_min1`, `dmg_max1`, `dmg_min2`, `dmg_max2`, `delay`, `block`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`{$stat_columns}
+            "SELECT `entry`, `class`, `InventoryType`, `subclass`, `dmg_min1`, `dmg_max1`, `dmg_min2`, `dmg_max2`, `delay`, `ScalingStatDistribution`, `ScalingStatValue`, `block`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`{$stat_columns}
              FROM `item_template` WHERE `entry` IN (" . implode(',', $entries) . ")");
         if(!is_array($items) || !$items) {
             return false;
@@ -996,6 +996,14 @@ Class Characters {
             $data[PLAYER_BLOCK_PERCENTAGE] = $float($pct_from_rating($ratings[CR_BLOCK], 5));
         }
 
+        // character_stats stores base attack power only; the game
+        // adds equipment attack-power mods on top, so do the same.
+        if(!empty($data[UNIT_FIELD_ATTACK_POWER]) && $attack_power_sum > 0) {
+            $data[UNIT_FIELD_ATTACK_POWER] += $attack_power_sum;
+        }
+        if(!empty($data[UNIT_FIELD_RANGED_ATTACK_POWER]) && ($ranged_attack_power_sum + $attack_power_sum) > 0) {
+            $data[UNIT_FIELD_RANGED_ATTACK_POWER] += $ranged_attack_power_sum + $attack_power_sum;
+        }
         // Weapon damage/speed for main hand, off hand and ranged.
         $attack_power = (int) $data[UNIT_FIELD_ATTACK_POWER];
         $ranged_attack_power = (int) $data[UNIT_FIELD_RANGED_ATTACK_POWER];
@@ -1026,6 +1034,27 @@ Class Characters {
             $ap_bonus = ((int) $weapon['subclass'] == 19) ? 0 : $power / 14 * ($delay / 1000);
             $dmg_min = (float) $weapon['dmg_min1'] + (float) $weapon['dmg_min2'];
             $dmg_max = (float) $weapon['dmg_max1'] + (float) $weapon['dmg_max2'];
+            // Heirloom weapons scale with level: template damage is
+            // near zero, real damage comes from the SSV dps mod for
+            // the character level, same as the item tooltip.
+            if(!empty($weapon['ScalingStatDistribution']) && !empty($weapon['ScalingStatValue'])) {
+                Armory::$aDB->SkipNextError();
+                $ssv = Armory::$aDB->selectRow("SELECT * FROM `ARMORYDBPREFIX_ssv` WHERE `level` = %d LIMIT 1",
+                    min((int) $player_data['level'], MAX_PLAYER_LEVEL));
+                $mask = (int) $weapon['ScalingStatValue'];
+                $dps_mod = 0;
+                if(is_array($ssv) && ($mask & 0x7E00)) {
+                    foreach(array(0x200 => 'dpsMod_0', 0x400 => 'dpsMod_1', 0x800 => 'dpsMod_2',
+                                  0x1000 => 'dpsMod_3', 0x2000 => 'dpsMod_4', 0x4000 => 'dpsMod_5') as $bit => $col) {
+                        if($mask & $bit) { $dps_mod = (float) $ssv[$col]; break; }
+                    }
+                }
+                if($dps_mod > 0) {
+                    $average = $dps_mod * $delay / 1000;
+                    $dmg_min = 0.7 * $average;
+                    $dmg_max = 1.3 * $average;
+                }
+            }
             $data[$min_field] = $float(($dmg_min + $ap_bonus) * $penalty);
             $data[$max_field] = $float(($dmg_max + $ap_bonus) * $penalty);
             $data[$time_field] = $float($delay);
