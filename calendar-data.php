@@ -203,22 +203,18 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
             $length = ($end_bound !== false && $end_bound > $start) ? $end_bound - $start : 0;
         }
         // First occurrence that can overlap the month, computed
-        // directly so annual events starting years ago stay cheap.
-        // A 365-day occurence is an annual holiday: it falls on the
-        // same calendar date every year, so step by years instead
-        // of minutes or leap years drift it days earlier.
-        $annual = ($occurence === 365 * 24 * 60 * 60);
+        // directly so events starting years ago stay cheap. Dates
+        // are exactly the server's own: occurrences start every
+        // "occurence" minutes from start_time and run "length"
+        // minutes, with no calendar adjustment, so the site shows
+        // the same dates the worldserver calculates from the
+        // game_event table.
         $first = $start;
-        if($annual) {
-            while($first + $length <= $month_start) {
-                $first = strtotime('+1 year', $first);
-            }
-        }
-        elseif($occurence > 0 && $first + $length <= $month_start) {
+        if($occurence > 0 && $first + $length <= $month_start) {
             $steps = (int) floor(($month_start - $length - $first) / $occurence) + 1;
             $first += $steps * $occurence;
         }
-        for($t = $first; $t < $month_end && count($events) < 500; $t = $annual ? strtotime('+1 year', $t) : $t + ($occurence > 0 ? $occurence : PHP_INT_MAX)) {
+        for($t = $first; $t < $month_end && count($events) < 500; $t += ($occurence > 0 ? $occurence : PHP_INT_MAX)) {
             if($end_bound !== false && $end_bound > $start && $t > $end_bound) {
                 break;
             }
