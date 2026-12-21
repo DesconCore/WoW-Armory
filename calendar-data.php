@@ -11,9 +11,9 @@
  * failed to load and showed a misleading error dialog. This endpoint
  * answers the same callbacks from the standard AzerothCore tables
  * calendar_events and calendar_invites. World events follow the
- * in-game calendar: the main holidays and the Darkmoon Faire span
- * every day they run (the page labels the first day Begins and the
- * last day Ends and decorates the days in between), and the weekly
+ * in-game calendar, marked only on the day each event begins and
+ * the day it ends, with no decoration on the days in between, and
+ * the weekly
  * fishing tournaments are shown on their day. Battleground
  * weekends are left out. The
  * recurrence (occurence/length in minutes) is expanded into the
@@ -217,30 +217,38 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
                 // One faire, however many location rows the table has.
                 $summary = 'Darkmoon Faire';
             }
-            // Only occurrences starting in the requested month are
-            // returned: the page also loads the previous month, which
-            // is where an event still running into this month comes
-            // from, so returning it here too would duplicate it.
-            if($t >= $month_start && $t < $month_end) {
-                $key = $type . '|' . $t . '|' . strtolower($summary);
-                if(!isset($seen[$key])) {
-                    $seen[$key] = true;
-                    // The whole span is returned, like the in-game
-                    // calendar: the page labels the first day Begins
-                    // and the last day Ends and decorates every day
-                    // in between. The end sits on the last moment of
-                    // the event, so Ends lands on its final day even
-                    // when it finishes at midnight.
-                    $events[] = array(
-                        'id' => (int) $row['eventEntry'],
-                        'calendarType' => $type,
-                        'summary' => $summary,
-                        'description' => $summary,
-                        'start' => $t * 1000,
-                        'end' => ($length > 0 ? $t + $length - 1 : $t) * 1000,
-                        'icon' => GameEventIcon($summary),
-                    );
+            // Only the first and the last day are marked, never the
+            // days in between: each marker is a single-day event, so
+            // the calendar script does not span or decorate the
+            // middle of the event. The end marker sits on the last
+            // moment of the event, which is its final day even when
+            // it ends at midnight. Markers are returned for the
+            // month they fall in, so an event crossing into the
+            // next month still gets its Ends marker there.
+            $end_marker = $length > 0 ? $t + $length - 1 : $t;
+            $multi_day = date('Y-m-d', $t) !== date('Y-m-d', $end_marker);
+            $markers = array(array($t, $multi_day ? $summary . ' Begins' : $summary));
+            if($multi_day) {
+                $markers[] = array($end_marker, $summary . ' Ends');
+            }
+            foreach($markers as $marker) {
+                if($marker[0] < $month_start || $marker[0] >= $month_end) {
+                    continue;
                 }
+                $key = $type . '|' . $marker[0] . '|' . strtolower($marker[1]);
+                if(isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $events[] = array(
+                    'id' => (int) $row['eventEntry'],
+                    'calendarType' => $type,
+                    'summary' => $marker[1],
+                    'description' => $summary,
+                    'start' => $marker[0] * 1000,
+                    'end' => $marker[0] * 1000,
+                    'icon' => GameEventIcon($summary),
+                );
             }
             if($occurence <= 0) {
                 break;
