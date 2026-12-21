@@ -1517,6 +1517,86 @@ Class Characters {
     }
 
     /**
+     * Returns the JSON config for the 3D character model viewer on
+     * the sheet (race/gender/appearance/equipped items), or false
+     * when the race has no known model. Appearance indices are the
+     * raw 3.3.5 values; model-viewer.html maps them to modern
+     * customization choices. Hide helm/cloak (playerFlags) are
+     * respected by dropping those items.
+     *
+     * @category Character class
+     * @access   public
+     * @return   string|false
+     **/
+    public function GetModelViewerConfig() {
+        // ChrModelId per race: array(male, female), verified against
+        // wow.zamimg.com/modelviewer/live/meta/character/<id>.json
+        $chrModels = array(
+            1 => array(1, 2),    // Human
+            2 => array(3, 4),    // Orc
+            3 => array(5, 6),    // Dwarf
+            4 => array(7, 8),    // Night Elf
+            5 => array(9, 10),   // Undead
+            6 => array(11, 12),  // Tauren
+            7 => array(13, 14),  // Gnome
+            8 => array(15, 16),  // Troll
+            10 => array(19, 20), // Blood Elf
+            11 => array(21, 22), // Draenei
+        );
+        if(!isset($chrModels[$this->race])) {
+            return false;
+        }
+        $gender = (int) $this->gender;
+        $items = array();
+        if(is_array($this->equipmentCache)) {
+            $hideHelm  = ((int) $this->playerFlags & PLAYER_FLAGS_HIDE_HELM) != 0;
+            $hideCloak = ((int) $this->playerFlags & PLAYER_FLAGS_HIDE_CLOAK) != 0;
+            // equipmentCache holds entry/enchant pairs per equip slot.
+            $entries = array();
+            for($slot = 0; $slot < 19; $slot++) {
+                if($slot == 0 && $hideHelm) {
+                    continue;
+                }
+                if($slot == 14 && $hideCloak) {
+                    continue;
+                }
+                $entry = isset($this->equipmentCache[$slot * 2]) ? (int) $this->equipmentCache[$slot * 2] : 0;
+                if($entry > 0) {
+                    $entries[] = $entry;
+                }
+            }
+            if($entries) {
+                $rows = Armory::$wDB->select(
+                    "SELECT `entry`, `displayid`, `InventoryType` FROM `item_template` WHERE `entry` IN (%s)",
+                    implode(',', $entries)
+                );
+                if(is_array($rows)) {
+                    foreach($rows as $row) {
+                        $invType = (int) $row['InventoryType'];
+                        $display = (int) $row['displayid'];
+                        // Skip non-visual types (0 = none, 28 = relic).
+                        if($display > 0 && $invType > 0 && $invType != 28) {
+                            $items[] = array($invType, $display);
+                        }
+                    }
+                }
+            }
+        }
+        return json_encode(array(
+            'race'        => (int) $this->race,
+            'gender'      => $gender,
+            'cls'         => (int) $this->class,
+            'chrModel'    => $chrModels[$this->race][$gender == 1 ? 1 : 0],
+            'skin'        => (int) $this->skin,
+            'face'        => (int) $this->face,
+            'hairStyle'   => (int) $this->hairStyle,
+            'hairColor'   => (int) $this->hairColor,
+            'facialStyle' => (int) $this->facialStyle,
+            'items'       => $items,
+        ));
+    }
+
+    /**
      * Returns item ID from $slot (head, neck, shoulder, etc.). Requires $this->guid!
      * @category Character class
      * @param    string $slot

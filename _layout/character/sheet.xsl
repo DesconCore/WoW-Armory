@@ -549,6 +549,12 @@
              guild come from the character header; the equipped items
              around it are rendered by populate_gear/gearSlot. -->
         <div class="profileCenter paperdollCenter" id="center_target">
+            <xsl:if test="characterTab/modelViewer/@config">
+                <div id="model3d">
+                    <xsl:attribute name="data-config"><xsl:value-of select="characterTab/modelViewer/@config" /></xsl:attribute>
+                </div>
+                <script type="text/javascript" src="_js/model-viewer.js"></script>
+            </xsl:if>
             <div class="paperdollPortrait">
                 <xsl:choose>
                     <xsl:when test="character/@level &gt;= 80">

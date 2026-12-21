@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>3D character model</title>
+<style>
+  html, body { margin:0; padding:0; background:transparent; overflow:hidden; }
+  #model { width:321px; height:444px; }
+</style>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="model-proxy.php?path=live/viewer/viewer.min.js"></script>
+</head>
+<body>
+<div id="model"></div>
+<script>
+// The viewer expects Wowhead page globals: WH.debug and WH.WebP.
+window.WH = {
+  debug: function() {},
+  WebP: { getImageExtension: function() { return '.webp'; } }
+};
+
+// Appearance mapping adapted from r-o-b-o-t-o/azerothcore-armory
+// (MIT License): old 3.3.5 appearance indices (skin/face/hairStyle/
+// hairColor/facialStyle) -> modern customization option choices,
+// resolved by option/choice name or OrderIndex against the CDN
+// charactercustomization data for the character's ChrModelId.
+function buildOptions(data, c) {
+  var options = [];
+  function opt(name) {
+    for (var i = 0; i < data.Options.length; i++) {
+      if (data.Options[i].Name === name) { return data.Options[i]; }
+    }
+    return null;
+  }
+  function byIndex(name, idx) {
+    var o = opt(name); if (!o || idx === undefined || idx === null) { return; }
+    for (var i = 0; i < o.Choices.length; i++) {
+      if (o.Choices[i].OrderIndex === idx) {
+        options.push({ optionId: o.Id, choiceId: o.Choices[i].Id }); return;
+      }
+    }
+  }
+  function byName(name, choiceName) {
+    var o = opt(name); if (!o || choiceName === undefined || choiceName === null) { return; }
+    for (var i = 0; i < o.Choices.length; i++) {
+      if (o.Choices[i].Name === choiceName) {
+        options.push({ optionId: o.Id, choiceId: o.Choices[i].Id }); return;
+      }
+    }
+  }
+  function byId(name, choiceId) {
+    var o = opt(name); if (!o || choiceId === undefined || choiceId === null) { return; }
+    options.push({ optionId: o.Id, choiceId: choiceId });
+  }
+  var f = c.facialStyle, g = c.gender;
+  byIndex('Face', c.face);
+  byIndex('Skin Color', c.skin);
+  byIndex('Hair Style', c.hairStyle);
+  byIndex('Hair Color', c.hairColor);
+  switch (c.race) {
+    case 1: // Human
+      if (g === 0) {
+        byName('Mustache', {0:'Horseshoe',1:'Brush',2:'Horseshoe',3:'None',4:'Brush',5:'Brush',6:'Horseshoe',7:'Brush',8:'None'}[f]);
+        byName('Beard', {0:'Short',1:'Chin Puff',2:'Soul Patch',3:'Goatee',4:'Goatee',5:'None',6:'Goatee',7:'None',8:'None'}[f]);
+        byName('Sideburns', {0:'Medium',1:'None',2:'None',3:'Medium',4:'Long',5:'Long',6:'None',7:'None',8:'None'}[f]);
+        byName('Eyebrows', 'Natural'); byName('Face Shape', 'Narrow');
+        byId('Eye Color', {0:4138,1:4140,2:4130,3:4136,4:4141,5:4134,6:4130,7:4138,8:4144,9:4135,10:4126,11:4136}[c.face]);
+      } else {
+        byIndex('Piercings', f);
+        byName('Eyebrows', 'Natural'); byName('Face Shape', 'Narrow');
+        byName('Makeup', 'None'); byName('Necklace', 'None');
+        byId('Eye Color', {0:4162,1:4153,2:4161,3:4164,4:4154,5:4160,6:4160,7:4157,8:4152,9:4154,10:4155,11:4165,12:4163,13:4155,14:4151}[c.face]);
+      }
+      if (c.cls === 6) { byId('Eye Color', g === 0 ? 4534 : 4535); }
+      break;
+    case 3: // Dwarf
+      byName('Tattoo', 'None'); byIndex('Tattoo Color', 0); byIndex('Eyebrows', 0);
+      if (g === 0) {
+        byName('Mustache', {0:'Trimmed',1:'Bushy',2:'Grand',3:'Thin Braids',4:'Wise',5:'Thick Braids',6:'Fancy',7:'Bold',8:'Tied',9:'None',10:'None'}[f]);
+        byIndex('Beard', f);
+        byName('Earrings', 'None'); byName('Nose Ring', 'None'); byIndex('Eye Color', 0);
+      } else {
+        byIndex('Earrings', {0:0,1:1,2:2,3:3,4:0,5:4}[f]);
+        byName('Piercings', {0:'None',1:'None',2:'None',3:'None',4:'Right Nostril',5:'None'}[f]);
+        byIndex('Eye Color', 0);
+      }
+      if (c.cls === 6) { byId('Eye Color', g === 0 ? 5559 : 5587); }
+      break;
+    case 7: // Gnome
+      if (g === 0) {
+        byIndex('Mustache', f > 1 ? f - 1 : 0);
+        byIndex('Beard', f < 7 ? f : 0);
+        byIndex('Eyebrows', f < 6 ? f : 1);
+        byIndex('Eye Color', 0);
+      } else {
+        byIndex('Earrings', f); byId('Earring Color', 8796); byIndex('Eye Color', 0);
+      }
+      if (c.cls === 6) { byId('Eye Color', g === 0 ? 5629 : 5643); }
+      break;
+    case 4: // Night Elf
+      byName('Vines', 'None'); byIndex('Vine Color', 0); byName('Ears', 'Thin'); byName('Scars', 'None');
+      if (g === 0) {
+        byName('Sideburns', {0:'None',1:'Groomed',2:'None',3:'Short',4:'Medium',5:'Groomed'}[f]);
+        byName('Mustache', {0:'None',1:'Groomed',2:'None',3:'Thin',4:'None',5:'None'}[f]);
+        byName('Beard', {0:'None',1:'Trimmed',2:'Full',3:'None',4:'Short',5:'Long'}[f]);
+        byName('Eyebrows', {0:'Shaved',1:'Short',2:'Long',3:'Flat',4:'Short',5:'Owl'}[f]);
+      } else {
+        byName('Eyebrows', 'Long');
+        byIndex('Markings', f + 1);
+        byIndex('Markings Color', {0:1,1:2,2:3,3:4,4:5,5:3,6:6,7:7}[c.hairColor]);
+      }
+      byName('Blindfold', ''); byName('Headdress', 'None'); byName('Earrings', 'None');
+      byName('Nose Ring', 'None'); byName('Necklace', 'None'); byName('Horns', 'None');
+      byName('Tattoo', 'None'); byName('Tattoo Color', 'None');
+      byId('Eye Color', c.cls === 6 ? (g === 0 ? 7618 : 7634) : (g === 0 ? 7610 : 7619));
+      break;
+    case 11: // Draenei
+      byName('Circlet', 'None'); byId('Jewelry Color', g === 0 ? 8707 : 8646);
+      byName('Horn Decoration', 'None'); byName('Tail', g === 0 ? 'Long' : 'Short');
+      if (g === 0) {
+        byName('Facial Hair', {0:'Bare',1:'Bare',2:'Burns',3:'Chops',4:'Mustache',5:'Soul Patch',6:'Handlebar',7:'Bare'}[f]);
+        byName('Tendrils', {0:'None',1:'Splayed',2:'Double',3:'Fanned',4:'Single',5:'Paired',6:'Uniform',7:'Twin'}[f]);
+      } else {
+        byName('Horns', {0:'Sweeping',1:'Curled',2:'Curved',3:'Thick',4:'Wide',5:'Grand',6:'Short'}[f]);
+      }
+      byId('Eye Color', c.cls === 6 ? (g === 0 ? 6977 : 6979) : (g === 0 ? 6976 : 6978));
+      break;
+    case 2: // Orc
+      byName('Scars', 'None'); byName('Grime', 'None'); byName('Tattoo', 'None');
+      byName('War Paint', 'None'); byName('War Paint Color', 'None');
+      if (g === 0) {
+        byName('Beard', {0:'None',1:'Stubble',2:'Thick',3:'Full',4:'Tied',5:'Braid',6:'Twin Braids',7:'None',8:'Ringed',9:'Split',10:'Goatee'}[f]);
+        byName('Sideburns', {0:'None',1:'None',2:'Full',3:'Low',4:'Full',5:'None',6:'None',7:'Braids',8:'None',9:'Full',10:'Thick'}[f]);
+        byName('Earrings', 'None'); byName('Nose Ring', 'None');
+        byName('Tusks', 'Natural'); byName('Upright', 'Hunched'); byIndex('Eye Color', 0);
+      } else {
+        byIndex('Earrings', {0:0,1:1,2:2,3:0,4:1,5:2,6:4}[f]);
+        byIndex('Nose Ring', {0:0,1:0,2:0,3:1,4:1,5:1,6:0}[f]);
+        byName('Necklace', 'None'); byIndex('Eye Color', 0);
+      }
+      if (c.cls === 6) { byId('Eye Color', g === 0 ? 9289 : 9313); }
+      break;
+    case 5: // Undead
+      byName('Skin Type', 'Bony');
+      if (g === 0) {
+        byName('Jaw Features', {0:'Intact',1:'Rot-Kissed',2:'Intact',3:'Slackjawed',4:'Drooler',5:'Intact',6:'Slackjawed',7:'Drooler',8:'Bonejawed',9:'Jawsome',10:'Toothy',11:'Unhinged',12:'Cheeky',13:'Loose',14:'Intact',15:'Slackjawed',16:'Slobber'}[f]);
+        byIndex('Face Features', {0:0,1:0,2:1,3:1,4:1,5:2,6:3,7:3,8:0,9:0,10:0,11:0,12:0,13:0,14:4,15:4,16:0}[f]);
+        byId('Eye Color', {0:5330,1:5330,2:6304,3:6304,4:6304,5:5330,6:5330,7:5330,8:5330,9:5330,10:6304,11:6304,12:5330,13:5330,14:5330,15:5330,16:5330}[f]);
+      } else {
+        byName('Face Features', {0:'None',1:'None',2:'Strapped',3:'Rotting',4:'None',5:'None',6:'None',7:'Putrid'}[f]);
+        byName('Jaw Features', {0:'Intact',1:'Stitched',2:'Intact',3:'Intact',4:'Bonejawed',5:'Toothy',6:'Cheeky',7:'Intact'}[f]);
+        byId('Eye Color', {0:5337,1:5337,2:6305,3:5337,4:5337,5:6305,6:5337,7:5337}[f]);
+      }
+      if (c.cls === 6) { byId('Eye Color', g === 0 ? 5344 : 5345); }
+      break;
+    case 6: // Tauren
+      byIndex('Horn Style', c.hairStyle); byIndex('Horn Color', c.hairColor);
+      byName('Foremane', 'Short'); byName('Face Paint', 'None'); byName('Headdress', 'None');
+      byName('Necklace', 'None'); byIndex('Jewelry Color', 0); byName('Flower', 'None');
+      byName('Body Paint', 'None'); byIndex('Paint Color', 0);
+      if (g === 0) {
+        byName('Hair', {0:'Mane',1:'Braids',2:'Chops',3:'Sideburns',4:'Mane',5:'Wrapped',6:'Braids'}[f]);
+        byName('Facial Hair', {0:'Clean',1:'Braid',2:'Beard',3:'Wrapped',4:'Curtain',5:'Clean',6:'Split'}[f]);
+        byName('Nose Ring', {0:'None',1:'Small',2:'Open',3:'None',4:'None',5:'Bead',6:'Open'}[f]);
+        byIndex('Eye Color', 0);
+      } else {
+        byIndex('Hair', f); byName('Earrings', 'None'); byName('Nose Ring', 'None'); byIndex('Eye Color', 0);
+      }
+      if (c.cls === 6) { byId('Eye Color', g === 0 ? 7281 : 7289); }
+      break;
+    case 8: // Troll
+      byName('Body Paint', 'None'); byName('Body Paint Color', 'None'); byName('Piercing', 'None');
+      if (g === 0) {
+        byName('Tusks', {0:'Tusked',1:'Gougers',2:'Mammoth',3:'Spears',4:'Bridle',5:'Tusked',6:'Gougers',7:'Mammoth',8:'Spears',9:'Bridle',10:'Gougers'}[f]);
+        byName('Face Paint', {0:'None',1:'None',2:'None',3:'None',4:'None',5:'Berserker',6:'Fangs',7:'Mask',8:'Oni',9:'Prophet',10:'War'}[f]);
+        byIndex('Face Paint Color', c.hairColor + 1);
+        byName('Earrings', 'None'); byIndex('Eye Color', 0);
+      } else {
+        byIndex('Tusks', f); byName('Face Paint', 'None'); byIndex('Face Paint Color', 0);
+        byName('Earrings', 'Hoops'); byIndex('Eye Color', 0);
+      }
+      if (c.cls === 6) { byId('Eye Color', g === 0 ? 8451 : 8468); }
+      break;
+    case 10: // Blood Elf
+      byName('Ears', 'Long'); byName('Horns', 'None'); byName('Blindfold', 'None');
+      byName('Tattoo', 'None'); byIndex('Tattoo Color', 0);
+      if (g === 0) {
+        byIndex('Facial Hair', f);
+      } else {
+        byIndex('Earrings', f); byIndex('Jewelry Color', 0);
+        byName('Necklace', 'None'); byName('Armbands', 'None'); byName('Bracelets', 'None');
+      }
+      byId('Eye Color', c.cls === 6 ? (g === 0 ? 6586 : 6605) : (g === 0 ? 6570 : 6589));
+      break;
+  }
+  if (c.race === 4 || c.race === 6) {
+    byIndex('Bear Form', 0); byIndex('Cat Form', 0); byIndex('Aquatic Form', 0);
+    byIndex('Travel Form', 0); byIndex('Flight Form', 0); byIndex('Moonkin Form', 0);
+  }
+  // Any option the mapping did not cover gets its first choice, so
+  // the model never renders with an undefined customization slot.
+  var covered = {};
+  options.forEach(function (o) { covered[o.optionId] = true; });
+  data.Options.forEach(function (o) {
+    if (!covered[o.Id] && o.Choices.length) {
+      var first = o.Choices[0];
+      o.Choices.forEach(function (ch) { if (ch.OrderIndex < first.OrderIndex) { first = ch; } });
+      options.push({ optionId: o.Id, choiceId: first.Id });
+    }
+  });
+  return options;
+}
+
+$(window).on('load', function () {
+  var c;
+  try {
+    c = JSON.parse(decodeURIComponent(window.location.hash.substring(1)));
+  } catch (e) { return; }
+  $.getJSON('model-proxy.php?path=live/meta/charactercustomization/' + c.chrModel + '.json')
+    .done(function (data) {
+      try {
+        window.viewer = new ZamModelViewer({
+          type: ZamModelViewer.WOW,
+          contentPath: 'model-proxy.php?path=live/',
+          container: $('#model'),
+          hd: true,
+          aspect: 321 / 444,
+          charCustomization: {
+            race: c.race, gender: c.gender,
+            options: buildOptions(data, c),
+            sheathMain: -1, sheathOff: -1
+          },
+          cls: c.cls,
+          items: c.items,
+          models: { type: ZamModelViewer.Wow.Types.CHARACTER, id: c.chrModel },
+          mount: { type: ZamModelViewer.Wow.Types.NPC, id: 0 }
+        });
+        // Tell the sheet to swap the portrait for the model once the
+        // viewer canvas exists.
+        var tries = 0;
+        var timer = setInterval(function () {
+          tries++;
+          if (document.querySelector('#model canvas')) {
+            clearInterval(timer);
+            window.parent.postMessage('armory-model3d-ready', window.location.origin);
+          } else if (tries > 50) {
+            clearInterval(timer);
+          }
+        }, 200);
+      } catch (e) { /* portrait fallback stays */ }
+    });
+});
+</script>
+</body>
+</html>

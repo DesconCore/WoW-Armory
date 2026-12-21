@@ -377,6 +377,13 @@ foreach($defense_stats as $stat) {
     $xml->XMLWriter()->endElement();
 }
 $xml->XMLWriter()->endElement(); //defense
+/* 3D character model viewer config (optional, portrait fallback) */
+$model_config = $characters->GetModelViewerConfig();
+if($model_config) {
+    $xml->XMLWriter()->startElement('modelViewer');
+    $xml->XMLWriter()->writeAttribute('config', $model_config);
+    $xml->XMLWriter()->endElement(); //modelViewer
+}
 /** Character items **/
 $xml->XMLWriter()->startElement('items');
 $gear_array = array(

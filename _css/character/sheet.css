@@ -364,3 +364,14 @@ ul.badges-pvp li .rank-num{width:60px;height:40px;margin:0 0 0 -30px;padding:0;b
 .paperdollDesc { margin-top:10px; font-size:14px; color:#fff; text-shadow:1px 1px 2px #000; }
 .paperdollIcon { vertical-align:middle; margin-right:4px; }
 .paperdollRealm { margin-top:4px; font-size:12px; color:#d8c690; text-shadow:1px 1px 2px #000; }
+
+/* 3D character model viewer (progressive enhancement over the
+   paperdoll portrait; the portrait stays until the model renders) */
+#model3d { position:absolute; left:0; top:0; width:321px; height:444px; display:none; }
+#model3d .model3dFrame { width:321px; height:444px; border:0; background:transparent; }
+.paperdollCenter.model3dActive #model3d { display:block; }
+.paperdollCenter.model3dActive .paperdollPortrait { display:none; }
+.paperdollCenter.model3dActive .paperdollName { position:relative; z-index:2; margin-top:262px; pointer-events:none; }
+.paperdollCenter.model3dActive .paperdollGuild,
+.paperdollCenter.model3dActive .paperdollDesc,
+.paperdollCenter.model3dActive .paperdollRealm { position:relative; z-index:2; }
