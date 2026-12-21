@@ -709,6 +709,73 @@ Class Characters {
             Armory::Log()->writeLog('%s : player %d (%s) has no usable `character_stats` row yet (enable PlayerSave.Stats.* in worldserver.conf and log out once); character sheet stats are estimated from equipment and level data.', __METHOD__, $player_data['guid'], $player_data['name']);
         }
         $this->ApplyEquipmentStats($data, $player_data, $has_stats ? $stats : false);
+        // mod-armory (optional core module): when armory_character_stats
+        // has a row for this character, its values are the exact in-game
+        // sheet values (talents, aspects, ammo and haste included), so
+        // they win over the character_stats + equipment estimates above.
+        // Without the module/table this query fails quietly and nothing
+        // changes.
+        $this->db->SkipNextError();
+        $armory = $this->db->selectRow("SELECT * FROM `armory_character_stats` WHERE `guid` = %d LIMIT 1", $player_data['guid']);
+        if($armory && (int) $armory['maxhealth'] > 0) {
+            $data[UNIT_FIELD_MAXHEALTH] = (int) $armory['maxhealth'];
+            $data[UNIT_FIELD_HEALTH] = (int) $armory['maxhealth'];
+            $player_data['health'] = (int) $armory['maxhealth'];
+            if((int) $armory['maxmana'] > 0) {
+                $data[UNIT_FIELD_MAXPOWER1] = (int) $armory['maxmana'];
+                $player_data['power1'] = (int) $armory['maxmana'];
+            }
+            $data[UNIT_FIELD_STAT0] = (int) $armory['strength'];
+            $data[UNIT_FIELD_STAT1] = (int) $armory['agility'];
+            $data[UNIT_FIELD_STAT2] = (int) $armory['stamina'];
+            $data[UNIT_FIELD_STAT3] = (int) $armory['intellect'];
+            $data[UNIT_FIELD_STAT4] = (int) $armory['spirit'];
+            $data[UNIT_FIELD_RESISTANCES] = (int) $armory['armor'];
+            $data[UNIT_FIELD_MINDAMAGE] = $float($armory['meleeMinDamage']);
+            $data[UNIT_FIELD_MAXDAMAGE] = $float($armory['meleeMaxDamage']);
+            $data[UNIT_FIELD_BASEATTACKTIME] = $float($armory['meleeSpeed']);
+            $data[UNIT_FIELD_MINOFFHANDDAMAGE] = $float($armory['offhandMinDamage']);
+            $data[UNIT_FIELD_MAXOFFHANDDAMAGE] = $float($armory['offhandMaxDamage']);
+            $data[UNIT_FIELD_BASEATTACKTIME + 1] = $float($armory['offhandSpeed']);
+            $data[UNIT_FIELD_MINRANGEDDAMAGE] = $float($armory['rangedMinDamage']);
+            $data[UNIT_FIELD_MAXRANGEDDAMAGE] = $float($armory['rangedMaxDamage']);
+            $data[UNIT_FIELD_RANGEDATTACKTIME] = $float($armory['rangedSpeed']);
+            $data[UNIT_FIELD_ATTACK_POWER] = (int) $armory['attackPower'];
+            $data[UNIT_FIELD_RANGED_ATTACK_POWER] = (int) $armory['rangedAttackPower'];
+            for($i = 1; $i <= 6; $i++) {
+                $data[PLAYER_FIELD_MOD_DAMAGE_DONE_POS + $i] = (int) $armory['spellPower'];
+            }
+            $data[PLAYER_FIELD_MOD_HEALING_DONE_POS] = (int) $armory['healingPower'];
+            $data[PLAYER_CRIT_PERCENTAGE] = $float($armory['critPct']);
+            $data[PLAYER_RANGED_CRIT_PERCENTAGE] = $float($armory['rangedCritPct']);
+            for($i = 1; $i <= 6; $i++) {
+                $data[PLAYER_SPELL_CRIT_PERCENTAGE1 + $i] = $float($armory['spellCritPct']);
+            }
+            $data[PLAYER_DODGE_PERCENTAGE] = $float($armory['dodgePct']);
+            $data[PLAYER_PARRY_PERCENTAGE] = $float($armory['parryPct']);
+            $data[PLAYER_BLOCK_PERCENTAGE] = $float($armory['blockPct']);
+            $ratings = array(
+                CR_DEFENSE_SKILL => 'defenseRating',
+                CR_HIT_MELEE => 'hitRating',
+                CR_HIT_RANGED => 'rangedHitRating',
+                CR_HIT_SPELL => 'spellHitRating',
+                CR_CRIT_MELEE => 'critRating',
+                CR_CRIT_RANGED => 'rangedCritRating',
+                CR_CRIT_SPELL => 'spellCritRating',
+                CR_HASTE_MELEE => 'hasteRating',
+                CR_HASTE_RANGED => 'rangedHasteRating',
+                CR_HASTE_SPELL => 'spellHasteRating',
+                CR_EXPERTISE => 'expertiseRating',
+                CR_ARMOR_PENETRATION => 'armorPenetrationRating',
+                CR_CRIT_TAKEN_MELEE => 'resilienceRating',
+                CR_CRIT_TAKEN_RANGED => 'resilienceRating',
+                CR_CRIT_TAKEN_SPELL => 'resilienceRating'
+            );
+            foreach($ratings as $offset => $column) {
+                $data[PLAYER_FIELD_COMBAT_RATING_1 + $offset] = (int) $armory[$column];
+            }
+            $this->statsMissing = false;
+        }
         $this->char_data = $data;
         $this->lastUpdated = time();
         return true;
