@@ -115,6 +115,14 @@ function GameEventCalendarType($row) {
     // fishing events some databases also carry.
     if(strpos($description, "kalu'ak") !== false
         || strpos($description, 'stranglethorn fishing') !== false) {
+        // The table also carries announce, crew and turn-in rows
+        // for the same tournament at other hours; only the
+        // tournament itself is shown, once.
+        if(strpos($description, 'announce') !== false
+            || strpos($description, 'turn-in') !== false
+            || strpos($description, 'crew') !== false) {
+            return null;
+        }
         return 'holidayWeekly';
     }
     $main_holidays = array(
@@ -292,7 +300,9 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
                 if($marker[0] < $month_start || $marker[0] >= $month_end) {
                     continue;
                 }
-                $key = $type . '|' . $marker[0] . '|' . strtolower($marker[1]);
+                // One marker per event name per day, however many
+                // table rows or hours produce it.
+                $key = $type . '|' . date('Y-m-d', $marker[0]) . '|' . strtolower($marker[1]);
                 if(isset($seen[$key])) {
                     continue;
                 }
