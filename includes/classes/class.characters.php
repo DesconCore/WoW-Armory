@@ -2809,7 +2809,7 @@ Class Characters {
         // present, even if the visible-item entry is missing or does
         // not map to a weapon skill (wands, relics, custom items).
         $tmp_stats['min'] =  floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MINRANGEDDAMAGE), 2));
-        $tmp_stats['max'] =  floor(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXRANGEDDAMAGE), 2));
+        $tmp_stats['max'] =  ceil(Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_MAXRANGEDDAMAGE), 2));
         $tmp_stats['speed'] = round( Utils::GetFloatValue($this->GetDataField(UNIT_FIELD_RANGEDATTACKTIME), 2)/1000, 2);
         $tmp_stats['ranged_dps'] = ($tmp_stats['min'] + $tmp_stats['max']) * 0.5;
         if($tmp_stats['speed'] < 0.1) {
