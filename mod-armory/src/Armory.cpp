@@ -125,8 +125,10 @@ namespace
             player->GetFloatValue(PLAYER_BLOCK_PERCENTAGE),
             player->GetUInt32Value(PLAYER_SHIELD_BLOCK),
             GetRating(player, CR_DEFENSE_SKILL),
-            player->GetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + 1),
-            player->GetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + 1));
+            // POWER_MANA is 0, so mana regen lives in the base fields
+            // themselves; +1 would read rage regen, which is always 0.
+            player->GetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + POWER_MANA),
+            player->GetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + POWER_MANA));
     }
 }
 
