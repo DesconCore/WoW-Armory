@@ -749,6 +749,23 @@ function cleanID(itemid)
 	return itemid;	
 }
 
+// Slot names come from _js/_lang/<lang>/character-sheet.js; if that
+// file fails to load, fall back to English instead of throwing.
+var slotTextDefaults = {
+	textHead: "Head", textNeck: "Neck", textShoulders: "Shoulders",
+	textBack: "Back", textChest: "Chest", textShirt: "Shirt",
+	textTabard: "Tabard", textWrists: "Wrists", textHands: "Hands",
+	textWaist: "Waist", textLegs: "Legs", textFeet: "Feet",
+	textFinger: "Finger", textTrinket: "Trinket",
+	textMainHand: "Main Hand", textOffHand: "Off Hand",
+	textRanged: "Ranged", textRelic: "Relic"
+};
+for(var slotTextName in slotTextDefaults) {
+	if(typeof window[slotTextName] === "undefined") {
+		window[slotTextName] = slotTextDefaults[slotTextName];
+	}
+}
+
 //get the text for an empty character sheet slot
 function getEmptySlotToolTip(slotid, classId)
 {
