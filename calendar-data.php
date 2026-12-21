@@ -29,6 +29,10 @@ if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
 header('Content-type: text/javascript; charset=UTF-8');
+// Event data changes with the server tables and with site updates;
+// never let the browser serve a stale month from its cache.
+header('Cache-Control: no-store, no-cache, must-revalidate');
+header('Pragma: no-cache');
 
 $callback = isset($_GET['callback']) ? $_GET['callback'] : '';
 // The page passes "calendar.loadEvents" and friends; only these three
@@ -107,7 +111,10 @@ function GameEventCalendarType($row) {
     if(strpos($description, 'darkmoon') !== false) {
         return 'darkmoon';
     }
-    if(strpos($description, 'fishing') !== false) {
+    // Only the weekly tournaments, not the daily Nocturnal/Diurnal
+    // fishing events some databases also carry.
+    if(strpos($description, "kalu'ak") !== false
+        || strpos($description, 'stranglethorn fishing') !== false) {
         return 'holidayWeekly';
     }
     $main_holidays = array(
@@ -197,12 +204,21 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
         }
         // First occurrence that can overlap the month, computed
         // directly so annual events starting years ago stay cheap.
+        // A 365-day occurence is an annual holiday: it falls on the
+        // same calendar date every year, so step by years instead
+        // of minutes or leap years drift it days earlier.
+        $annual = ($occurence === 365 * 24 * 60 * 60);
         $first = $start;
-        if($occurence > 0 && $first + $length <= $month_start) {
+        if($annual) {
+            while($first + $length <= $month_start) {
+                $first = strtotime('+1 year', $first);
+            }
+        }
+        elseif($occurence > 0 && $first + $length <= $month_start) {
             $steps = (int) floor(($month_start - $length - $first) / $occurence) + 1;
             $first += $steps * $occurence;
         }
-        for($t = $first; $t < $month_end && count($events) < 500; $t += ($occurence > 0 ? $occurence : PHP_INT_MAX)) {
+        for($t = $first; $t < $month_end && count($events) < 500; $t = $annual ? strtotime('+1 year', $t) : $t + ($occurence > 0 ? $occurence : PHP_INT_MAX)) {
             if($end_bound !== false && $end_bound > $start && $t > $end_bound) {
                 break;
             }
@@ -216,6 +232,13 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
             if($type === 'darkmoon') {
                 // One faire, however many location rows the table has.
                 $summary = 'Darkmoon Faire';
+            }
+            if($type === 'holidayWeekly') {
+                // Canonical names, so duplicate tournament rows in
+                // the table dedupe into a single marker.
+                $summary = stripos($summary, "kalu'ak") !== false
+                    ? "Kalu'ak Fishing Derby"
+                    : 'Stranglethorn Fishing Extravaganza';
             }
             // Only the first and the last day are marked, never the
             // days in between: each marker is a single-day event, so
