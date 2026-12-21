@@ -68,7 +68,7 @@ namespace
             "`critPct`, `rangedCritPct`, `spellCritPct`, "
             "`hasteRating`, `rangedHasteRating`, `spellHasteRating`, "
             "`expertiseRating`, `armorPenetrationRating`, `resilienceRating`, "
-            "`dodgePct`, `parryPct`, `blockPct`, `blockValue`, `defenseRating`, "
+            "`dodgePct`, `parryPct`, `blockPct`, `blockValue`, `defenseRating`, `manaRegen`, `manaRegenCasting`, "
             "`updatedAt`) VALUES ("
             "{}, {}, {}, "
             "{}, {}, {}, {}, {}, {}, "
@@ -81,7 +81,7 @@ namespace
             "{}, {}, {}, "
             "{}, {}, {}, "
             "{}, {}, {}, "
-            "{}, {}, {}, {}, {}, "
+            "{}, {}, {}, {}, {}, {}, {}, "
             "UNIX_TIMESTAMP())",
             player->GetGUID().GetCounter(),
             player->GetMaxHealth(),
@@ -113,7 +113,7 @@ namespace
             GetRating(player, CR_CRIT_SPELL),
             player->GetFloatValue(PLAYER_CRIT_PERCENTAGE),
             player->GetFloatValue(PLAYER_RANGED_CRIT_PERCENTAGE),
-            player->GetFloatValue(PLAYER_SPELL_CRIT_PERCENTAGE1),
+            player->GetFloatValue(PLAYER_SPELL_CRIT_PERCENTAGE1 + 1),
             GetRating(player, CR_HASTE_MELEE),
             GetRating(player, CR_HASTE_RANGED),
             GetRating(player, CR_HASTE_SPELL),
@@ -124,7 +124,9 @@ namespace
             player->GetFloatValue(PLAYER_PARRY_PERCENTAGE),
             player->GetFloatValue(PLAYER_BLOCK_PERCENTAGE),
             player->GetUInt32Value(PLAYER_SHIELD_BLOCK),
-            GetRating(player, CR_DEFENSE_SKILL));
+            GetRating(player, CR_DEFENSE_SKILL),
+            player->GetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + 1),
+            player->GetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + 1));
     }
 }
 

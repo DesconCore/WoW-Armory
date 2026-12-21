@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS `armory_character_stats` (
   `blockPct` float NOT NULL DEFAULT 0,
   `blockValue` int unsigned NOT NULL DEFAULT 0,
   `defenseRating` int unsigned NOT NULL DEFAULT 0,
+  `manaRegen` float NOT NULL DEFAULT 0,
+  `manaRegenCasting` float NOT NULL DEFAULT 0,
   `updatedAt` int unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`guid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

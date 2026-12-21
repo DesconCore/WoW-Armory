@@ -774,6 +774,10 @@ Class Characters {
             foreach($ratings as $offset => $column) {
                 $data[PLAYER_FIELD_COMBAT_RATING_1 + $offset] = (int) $armory[$column];
             }
+            if(isset($armory['manaRegen'])) {
+                $data[UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER] = $float($armory['manaRegen']);
+                $data[UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER] = $float($armory['manaRegenCasting']);
+            }
             $this->statsMissing = false;
         }
         $this->char_data = $data;
