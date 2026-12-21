@@ -753,7 +753,7 @@ Class Characters {
         }
         Armory::$wDB->SkipNextError();
         $items = Armory::$wDB->select(
-            "SELECT `entry`, `InventoryType`, `subclass`, `dmg_min1`, `dmg_max1`, `dmg_min2`, `dmg_max2`, `delay`, `block`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`{$stat_columns}
+            "SELECT `entry`, `class`, `InventoryType`, `subclass`, `dmg_min1`, `dmg_max1`, `dmg_min2`, `dmg_max2`, `delay`, `block`, `armor`, `holy_res`, `fire_res`, `nature_res`, `frost_res`, `shadow_res`, `arcane_res`{$stat_columns}
              FROM `item_template` WHERE `entry` IN (" . implode(',', $entries) . ")");
         if(!is_array($items) || !$items) {
             return false;
@@ -1009,6 +1009,11 @@ Class Characters {
                 continue;
             }
             $weapon = $templates[$slot_entry[$slot]];
+            // Relics (libram/idol/totem/sigil) sit in the ranged slot
+            // but are not weapons: no ranged damage/speed for them.
+            if($slot == INV_RANGED_RELIC && (int) $weapon['class'] != 2) {
+                continue;
+            }
             $delay = (int) $weapon['delay'];
             if($delay <= 0) {
                 continue;
