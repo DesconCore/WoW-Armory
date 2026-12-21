@@ -1,0 +1,29 @@
+[worldserver]
+
+###################################################################################################
+#   Armory module
+#
+#   Armory.Enabled
+#       Description: Save full character sheet stats to armory_character_stats
+#                    on logout (and on player save) for the WoW-Armory website.
+#       Default:     1 - (Enabled)
+#                    0 - (Disabled)
+#
+Armory.Enabled = 1
+
+#
+#   Armory.MinLevel
+#       Description: Minimum character level to save armory stats.
+#       Default:     1
+#
+Armory.MinLevel = 1
+
+#
+#   Armory.SaveOnPlayerSave
+#       Description: Also save on every player save, not only on logout.
+#       Default:     1 - (Enabled)
+#                    0 - (Disabled)
+#
+Armory.SaveOnPlayerSave = 1
+
+###################################################################################################
