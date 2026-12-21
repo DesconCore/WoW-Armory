@@ -201,7 +201,20 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
         $description = strtolower(trim((string) $row['description']));
         $is_winter_veil = strpos($description, 'winter veil') !== false
             && strpos($description, 'gifts') === false;
-        if($is_winter_veil) {
+        // Darkmoon Faire also follows the in-game calendar: it
+        // begins on the first Sunday of the month and ends on the
+        // following Saturday, every month. The game_event rows
+        // (one per location, plus building rows) carry no usable
+        // start_time in current AzerothCore, so the date is
+        // anchored here and the location rows dedupe into one.
+        $is_darkmoon = $type === 'darkmoon';
+        if($is_darkmoon) {
+            $start = strtotime('first sunday of ' . date('Y-m', $month_start));
+            $end_bound = false;
+            $occurence = 28 * 24 * 60 * 60;
+            $length = 7 * 24 * 60 * 60;
+        }
+        elseif($is_winter_veil) {
             $year = (int) date('Y', $month_start);
             if((int) date('n', $month_start) === 1) {
                 $year--;
@@ -232,11 +245,11 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
         // the same dates the worldserver calculates from the
         // game_event table.
         $first = $start;
-        if(!$is_winter_veil && $occurence > 0 && $first + $length <= $month_start) {
+        if(!$is_winter_veil && !$is_darkmoon && $occurence > 0 && $first + $length <= $month_start) {
             $steps = (int) floor(($month_start - $length - $first) / $occurence) + 1;
             $first += $steps * $occurence;
         }
-        for($t = $first; $t < $month_end && count($events) < 500; $t = $is_winter_veil ? strtotime('+1 year', $t) : $t + ($occurence > 0 ? $occurence : PHP_INT_MAX)) {
+        for($t = $first; $t < $month_end && count($events) < 500; $t = $is_winter_veil ? strtotime('+1 year', $t) : ($is_darkmoon ? strtotime('first sunday of next month', $t) : $t + ($occurence > 0 ? $occurence : PHP_INT_MAX))) {
             if($end_bound !== false && $end_bound > $start && $t > $end_bound) {
                 break;
             }
