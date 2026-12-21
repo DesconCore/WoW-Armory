@@ -150,7 +150,7 @@
 <div class="firsts_achievement firsts_closed" onclick="toggle_first(this)">
 <div class="expand_btn"><xsl:comment/></div>
 
-<div class="firsts_icon" style='background-image:url("wow-icons/_images/51x51/{@icon}.jpg")'><img class="p" src="images/achievements/fst_iconframe.png"/></div>
+<div class="firsts_icon" style="background-image:url(&quot;wow-icons/_images/51x51/{@icon}.jpg&quot;)"><img class="p" src="images/achievements/fst_iconframe.png"/></div>
 
 <h3><xsl:value-of select="@title"/></h3>
 <div class="firsts_tshadow">

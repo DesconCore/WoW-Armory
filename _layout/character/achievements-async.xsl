@@ -7,7 +7,7 @@
 <!-- Shared -->
 
 <xsl:template match="achievement" mode="icon">
-	<div class="firsts_icon" style='background-image:url("{$base-icon}51x51/{@icon}.jpg")'><img class="p" src="images/achievements/fst_iconframe.png" /></div>
+	<div class="firsts_icon" style="background-image:url(&quot;{$base-icon}51x51/{@icon}.jpg&quot;)"><img class="p" src="images/achievements/fst_iconframe.png" /></div>
 </xsl:template>
 
 <xsl:template name="achievement-progress-bar">
