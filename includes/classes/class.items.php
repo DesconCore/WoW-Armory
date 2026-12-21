@@ -1387,6 +1387,17 @@ Class Items {
         if($rIdOnly == true) {
             return $enchId;
         }
+        // A negative id means a random suffix, not a random
+        // property. The item_instance fallback above can return
+        // it signed, which used to look up id -38 in
+        // armory_randomproperties and log a DEBUG line.
+        if($enchId < 0) {
+            $use = 'suffix';
+            $enchId = abs($enchId);
+        }
+        if(!$enchId) {
+            return false;
+        }
         $return_data = array();
         $table = 'randomproperties';
         if($use == 'property') {
