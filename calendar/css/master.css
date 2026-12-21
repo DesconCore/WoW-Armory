@@ -78,12 +78,15 @@
 	height: 1.5em;
 	line-height: 14px;
 	float: left;*/
-	white-space: nowrap;
+	white-space: normal;
 	font-weight: normal;
 	overflow: hidden;
 	color: #FFF;
 	cursor: pointer;
-	line-height: 14px;
+	line-height: 15px;
+	font-size: 12px;
+	background: rgba(0, 0, 0, 0.45);
+	padding: 1px 3px;
 	vertical-align:text-bottom;
 }
 
@@ -962,6 +965,9 @@ div > .calendar-day-events-select {
 	width: 121px;
 	height: 121px;
 	background:none;
+	background-repeat: no-repeat;
+	background-position: center 10px;
+	background-size: 92px 92px;
 	padding: 0;
 }
 
@@ -1025,14 +1031,25 @@ div > .calendar-day-events-select {
 	font-size: 13px;
 }
 
-.day-hasinvite,
-.day-deco-event {
+.day-hasinvite {
 	position: absolute;
 	width: 121px;
 	height: 121px;
 	background-repeat: no-repeat;
 	background-position: center 18px;
 	background-size: 64px 64px
+}
+
+/* Ongoing holiday decoration: a banner strip across the top of
+   every day the event runs, like the in-game calendar. */
+.day-deco-event {
+	position: absolute;
+	width: 121px;
+	height: 121px;
+	background-repeat: no-repeat;
+	background-position: center top;
+	background-size: 121px 24px;
+	opacity: 0.92;
 }
 
 .day-content {

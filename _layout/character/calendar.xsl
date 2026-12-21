@@ -437,7 +437,7 @@
 
 		var CALENDAR_L10N = {
 			locale: '<xsl:value-of select="$lang"/>',
-			firstDayOfWeek: <xsl:value-of select="$loc-cal/format/str[@id='firstDayOfWeek']"/>,
+			firstDayOfWeek: 0, <!-- Sunday first, like the in-game calendar -->
 			dateFunc: function(date) {
 				<xsl:value-of select="$loc-cal/format/str[@id='dateFormat']"/>
 			},
