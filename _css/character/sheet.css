@@ -47,7 +47,7 @@ object:focus, a:focus{-moz-outline-style:none}
 .rightItems .upgradeBox {left: 57px; }
 .rightItems .fly-horz{top:-1px; left:60px}
 
-.bottomItems { position:absolute; left:172px; top:516px; }
+.bottomItems { position:absolute; left:172px; top:516px; z-index:5; }
 .bottomItems .gearItem { float: left; display: block; width: 55px; height: 60px; }
 .bottomItems .gearItem a.gearFrame { height: 75px; width: 60px; background:url('../../images/icon-glass-bot.gif') no-repeat 7px 0px; top: -1px; left: -13px; padding: 0 6px 0 0;}
 .bottomItems .gearItem a.gearFrame:hover { background-position: 5px -75px; }
@@ -355,7 +355,7 @@ ul.badges-pvp li .rank-num{width:60px;height:40px;margin:0 0 0 -30px;padding:0;b
 .noFlash { padding:20px; }
 .noFlash a { float:right; padding:20px; }
 /* Paperdoll center: replaces the old Flash 3D model viewer */
-.paperdollCenter { text-align:center; padding-top:70px; }
+.paperdollCenter { text-align:center; padding-top:70px; box-sizing:border-box; }
 .paperdollPortrait img { width:128px; height:128px; border:3px solid #6b5320; border-radius:8px; box-shadow:0 0 18px rgba(0,0,0,.55), inset 0 0 0 2px #c9a227; background:#1a1408; }
 .paperdollName { margin-top:14px; font-size:24px; font-weight:bold; color:#ffd200; text-shadow:1px 1px 2px #000; }
 .paperdollGuild { margin-top:4px; font-size:14px; color:#40c040; text-shadow:1px 1px 2px #000; }
