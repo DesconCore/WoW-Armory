@@ -816,9 +816,40 @@ Class Characters {
                 continue;
             }
             $item = $templates[$entry];
+            $item_stats = array();
             for($i = 1; $i <= 10; $i++) {
-                $type = (int) $item['stat_type' . $i];
-                $value = (int) $item['stat_value' . $i];
+                $item_stats[] = array((int) $item['stat_type' . $i], (int) $item['stat_value' . $i]);
+            }
+            // Heirloom stats scale with level and are not in the
+            // template stat columns; add the scaled values the same
+            // way the item tooltip does (SSD distribution + SSV row).
+            if(!empty($item['ScalingStatDistribution']) && !empty($item['ScalingStatValue'])) {
+                Armory::$aDB->SkipNextError();
+                $ssd = Armory::$aDB->selectRow("SELECT * FROM `ARMORYDBPREFIX_ssd` WHERE `entry` = %d LIMIT 1",
+                    (int) $item['ScalingStatDistribution']);
+                Armory::$aDB->SkipNextError();
+                $ssv = Armory::$aDB->selectRow("SELECT * FROM `ARMORYDBPREFIX_ssv` WHERE `level` = %d LIMIT 1",
+                    min((int) $player_data['level'], MAX_PLAYER_LEVEL));
+                if(is_array($ssd) && is_array($ssv)) {
+                    $mask = (int) $item['ScalingStatValue'];
+                    $multiplier = 0;
+                    foreach(array(0x1 => 'ssdMultiplier_0', 0x2 => 'ssdMultiplier_1', 0x4 => 'ssdMultiplier_2',
+                                  0x8 => 'ssdMultiplier2', 0x10 => 'ssdMultiplier_3', 0x40000 => 'ssdMultiplier3') as $bit => $col) {
+                        if($mask & $bit) { $multiplier = (float) $ssv[$col]; break; }
+                    }
+                    for($i = 0; $i < 10; $i++) {
+                        if(!isset($ssd['StatMod_' . $i]) || $ssd['StatMod_' . $i] < 0) {
+                            continue;
+                        }
+                        $scaled = round($multiplier * (float) $ssd['Modifier_' . $i] / 10000);
+                        if($scaled > 0) {
+                            $item_stats[] = array((int) $ssd['StatMod_' . $i], (int) $scaled);
+                        }
+                    }
+                }
+            }
+            foreach($item_stats as $item_stat) {
+                list($type, $value) = $item_stat;
                 if($type == 0 || $value == 0) {
                     continue;
                 }
