@@ -191,13 +191,35 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
         if(GameEventCalendarType($row) !== $type) {
             continue;
         }
-        $start = strtotime($row['start_time']);
-        if($start === false) {
-            continue;
+        // Feast of Winter Veil follows the in-game calendar, as
+        // Alan asked: it begins on December 15 and ends on
+        // January 1 every year. The AzerothCore row carries no
+        // start_time (the core computes the date at startup), and
+        // older databases carry a start_time whose 365-day
+        // recurrence drifts off December 15 in leap years, so the
+        // date is anchored here instead of read from the row.
+        $description = strtolower(trim((string) $row['description']));
+        $is_winter_veil = strpos($description, 'winter veil') !== false
+            && strpos($description, 'gifts') === false;
+        if($is_winter_veil) {
+            $year = (int) date('Y', $month_start);
+            if((int) date('n', $month_start) === 1) {
+                $year--;
+            }
+            $start = mktime(0, 0, 0, 12, 15, $year);
+            $end_bound = false;
+            $occurence = 365 * 24 * 60 * 60;
+            $length = 18 * 24 * 60 * 60;
         }
-        $end_bound = strtotime($row['end_time']);
-        $occurence = (int) $row['occurence'] * 60;
-        $length = (int) $row['length'] * 60;
+        else {
+            $start = strtotime((string) $row['start_time']);
+            if($start === false) {
+                continue;
+            }
+            $end_bound = strtotime((string) $row['end_time']);
+            $occurence = (int) $row['occurence'] * 60;
+            $length = (int) $row['length'] * 60;
+        }
         if($length <= 0) {
             // No duration recorded: a single occurrence runs to end_time.
             $length = ($end_bound !== false && $end_bound > $start) ? $end_bound - $start : 0;
@@ -210,11 +232,11 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
         // the same dates the worldserver calculates from the
         // game_event table.
         $first = $start;
-        if($occurence > 0 && $first + $length <= $month_start) {
+        if(!$is_winter_veil && $occurence > 0 && $first + $length <= $month_start) {
             $steps = (int) floor(($month_start - $length - $first) / $occurence) + 1;
             $first += $steps * $occurence;
         }
-        for($t = $first; $t < $month_end && count($events) < 500; $t += ($occurence > 0 ? $occurence : PHP_INT_MAX)) {
+        for($t = $first; $t < $month_end && count($events) < 500; $t = $is_winter_veil ? strtotime('+1 year', $t) : $t + ($occurence > 0 ? $occurence : PHP_INT_MAX)) {
             if($end_bound !== false && $end_bound > $start && $t > $end_bound) {
                 break;
             }
@@ -224,6 +246,9 @@ function GameEventsForMonth($realm_info, $type, $month_start, $month_end) {
             $summary = trim((string) $row['description']);
             if($summary === '') {
                 $summary = 'Game event';
+            }
+            if($is_winter_veil) {
+                $summary = 'Feast of Winter Veil';
             }
             if($type === 'darkmoon') {
                 // One faire, however many location rows the table has.
