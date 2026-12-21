@@ -84,6 +84,18 @@ reputation, guilds, arena teams and ladders, items and search.
    this repository. The old Flash 3D model viewer is no longer used
    (`3DViewer_info.txt` only describes that removed viewer).
 
+## Exact character sheet values (optional module)
+
+Out of the box, the sheet is built from the stock AzerothCore tables
+plus equipment estimates, so a few values can differ slightly from
+the in-game sheet. For exact in-game values (total attack power,
+weapon damage and speed with haste, ratings, spell power, mana
+regeneration), install the companion AzerothCore module
+[mod-armory](https://github.com/DesconCore/mod-armory): it saves the
+full character sheet to the `armory_character_stats` table on logout,
+and this site prefers those values whenever a row exists for the
+character. The site keeps working without the module.
+
 ## Notes
 
 - Characters below the configured minimum level (`minlevel`, default
