@@ -1455,7 +1455,7 @@ Class Items {
      * @param    int $itemId = 0
      * @return   mixed
      **/
-    public function GetRandomPropertiesPoints($itemLevel, $type, $quality, $itemId = 0) {
+    public static function GetRandomPropertiesPoints($itemLevel, $type, $quality, $itemId = 0) {
         if($itemLevel == 0 && $type == 0 && $quality == 0 && $itemId > 0) {
             $data = Armory::$wDB->selectRow("SELECT `ItemLevel`, `InventoryType` AS `type`, `Quality` FROM `item_template` WHERE `entry`=%d", $itemId);
             $itemLevel = $data['ItemLevel'];
