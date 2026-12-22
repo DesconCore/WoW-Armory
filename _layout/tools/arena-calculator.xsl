@@ -690,6 +690,8 @@ function showHideLegend(whichSeason) {
          if (http_request.status == 200) {
 
             var xmldoc = http_request.responseXML;
+            if(!xmldoc || !xmldoc.getElementsByTagName('character')[0])
+                return;
 			
 			var arenaPointsTest = xmldoc.getElementsByTagName('arenacurrency')[0];
 			
@@ -741,7 +743,9 @@ if(isLoggedIn){
 	try{
 		loggedInCharUrl = loggedInCharUrl.substr(loggedInCharUrl.indexOf(".xml")+4);	
 	
-		makeRequest('character-sheet.xml', loggedInCharUrl);
+		// armory_raw: this loader parses the raw XML itself; without
+		// it the server now returns the rendered HTML page instead.
+		makeRequest('character-sheet.xml', loggedInCharUrl + '&armory_raw=1');
 	
 		document.getElementById('replacePinName').innerHTML = '<a href="character-sheet.xml'+ loggedInCharUrl +'">'+ loggedInCharName + '</a>';
 		document.getElementById('hideWhatPin').style.display = "none";

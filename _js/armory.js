@@ -2,7 +2,6 @@
  * Master Armory Javascript File
  * Copyright (c) 2008 Blizzard Entertainment
  * !!! Requires jQuery  !!!
- * !!! Requires Sarissa !!!
  *****************************************************/
 //GLOBAL VARS
 var searchTimerId		= null; //timer id for search menu hiding
@@ -811,16 +810,14 @@ function getEmptySlotToolTip(slotid, classId)
 *****************************************************/ 
  //global vars
 var bookmarkTimerId	 = 0; //timer id to keep menu open or close 
-var asyncType 		 = (!($.browser.msie) && !($.browser.mozilla)) ? false : true;
 
 //bookmarks a character
 function ajaxBookmarkChar(){
 
 	$(theGlobalToolTip).hide();
 	//change "bookmark this character" img
-	if(asyncType == true){
+	if($("#profileRight")[0])
 		$("#profileRight")[0].innerHTML = "<div class=\"bmcEnabled\"></div>";
-	}		
 	buildBookmarkMenu("bookmarks.xml?" + charUrl + "&action=1");
 }
 
@@ -831,13 +828,74 @@ function ajaxRemoveChar(removedLink, clickedItem){
 }
 
 
-function buildBookmarkMenu(url){	
-	$(".bmlist").remove();
-	$(".nobookmark").remove();	
-	
-	//force refresh for crummy browsers
-	if(asyncType == false) 	Sarissa.updateContentFromURI(url, $("#bookmarkHolder")[0],null, function() { window.location.reload() });		
-	else 					Sarissa.updateContentFromURI(url, $("#bookmarkHolder")[0],null,bindBookmarkMenu);
+function buildBookmarkMenu(url){
+	// The bookmarks endpoint is transformed to an HTML fragment on
+	// the server (browsers no longer apply XSLT), so fetch it as
+	// text and swap it into the menu. The old Sarissa loader
+	// expected raw XML plus a client-side XSLTProcessor, got HTML
+	// instead, and the menu never updated after add/remove.
+	$.ajax({
+		type: "GET",
+		url: url,
+		dataType: "html",
+		success: function(msg){
+			var html = (msg == null) ? "" : String(msg);
+			// Drop the doctype / XML declaration the transform
+			// leaves in front of the fragment.
+			html = html.replace(/^\s*<!DOCTYPE[^>]*>/i, "")
+			           .replace(/^\s*<\?xml[\s\S]*?\?>/, "")
+			           .replace(/^\s*<\?xml-stylesheet[\s\S]*?\?>/, "");
+
+			var tmpContainer = document.createElement('div');
+			tmpContainer.innerHTML = html;
+
+			// The fragment is a <script> (bookmark counts) plus
+			// either #bookmarkHolder or the .nobookmark notice.
+			// Scripts inserted via innerHTML do not run, so pull
+			// them out and evaluate them after the swap.
+			var scripts = [];
+			var nodes = [];
+			for(var i = 0; i < tmpContainer.childNodes.length; i++){
+				var node = tmpContainer.childNodes[i];
+				if(node.nodeType != 1)
+					continue;
+				if(node.tagName.toLowerCase() == "script")
+					scripts.push(node.text || node.textContent || "");
+				else
+					nodes.push(node);
+			}
+
+			if(!nodes.length){
+				// Not a bookmarks fragment (e.g. the session
+				// expired and we got the login page): reload
+				// so the user sees the real state.
+				window.location.reload();
+				return;
+			}
+
+			// Replace the current list / empty notice in place.
+			// The anchor may be missing entirely (first bookmark
+			// added from the empty state), then append to the menu.
+			var anchor = $("#menuHolder #bookmarkHolder, #menuHolder .nobookmark")[0];
+			var parent = anchor ? anchor.parentNode : $("#menuHolder")[0];
+			if(!parent)
+				return;
+			for(var j = 0; j < nodes.length; j++){
+				if(anchor)
+					parent.insertBefore(nodes[j], anchor);
+				else
+					parent.appendChild(nodes[j]);
+			}
+			if(anchor)
+				parent.removeChild(anchor);
+
+			for(var k = 0; k < scripts.length; k++){
+				try{ eval(scripts[k]); }catch(e){ }
+			}
+
+			bindBookmarkMenu(url, $("#bookmarkHolder")[0]);
+		}
+	});
 }
 
 //keeps bookmark menu dropdown open
