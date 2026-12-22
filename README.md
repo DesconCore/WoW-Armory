@@ -47,6 +47,20 @@ reputation, guilds, arena teams and ladders, items and search.
 > XSLT and showed the raw XML instead of the site. Expect rough
 > edges while the revival continues.
 
+## Screenshots
+
+The character sheet shows the character in 3D, wearing the equipped
+items and holding the equipped weapons. Drag to rotate the model.
+
+<p>
+  <img src="docs/screenshots/3d-lanno.png" alt="Lanno, 71 Undead Death Knight, in 3D on the character sheet" width="49%">
+  <img src="docs/screenshots/3d-dizma.png" alt="Dizma, 80 Troll Priest, in 3D on the character sheet" width="49%">
+</p>
+<p>
+  <img src="docs/screenshots/3d-nomarrin.png" alt="Nomarrin, 80 Blood Elf Priest, in 3D on the character sheet" width="49%">
+  <img src="docs/screenshots/3d-sterna.png" alt="Sterna, 75 Undead Warrior, in 3D on the character sheet" width="49%">
+</p>
+
 ## Requirements
 
 1. Apache HTTP Server with `mod_rewrite`
