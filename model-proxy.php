@@ -7,6 +7,18 @@
  * only whitelisted paths under modelviewer/live/ and caches them on
  * disk (cache/modelviewer/) so repeat views do not hit the CDN.
  * It is not an open proxy: the host and prefix are fixed.
+ *
+ * Item metadata fallback chain: many display IDs have no metadata
+ * in the live CDN (about half of the staves, most one-hand weapons
+ * in an earlier map build), so the item silently vanished from the
+ * model. The same display ID usually exists under another expansion
+ * prefix (wrath, cata, tbc, classic, mop) in the identical format,
+ * and its model/texture files are in the live tree. If no prefix
+ * has the retail display ID, includes/model-items-fallback.json
+ * maps it to the old 3.3.5 display ID, whose metadata often exists
+ * under wrath/cata. Only when every step misses do we answer with
+ * empty metadata so the viewer skips that item instead of failing
+ * the whole model.
  */
 $path = isset($_GET['path']) ? $_GET['path'] : '';
 if (!preg_match('#^live/[a-zA-Z0-9/_.\-]+$#', $path) || strpos($path, '..') !== false) {
@@ -36,7 +48,7 @@ if (!isset($types[$ext])) {
 $cacheDir = __DIR__ . '/cache/modelviewer';
 // Versioned cache key: bump when proxy behavior changes so
 // stale entries from older versions are never served again.
-$cacheFile = $cacheDir . '/' . md5('v3:' . $path) . '.' . $ext;
+$cacheFile = $cacheDir . '/' . md5('v4:' . $path) . '.' . $ext;
 $ttl = 7 * 24 * 3600;
 if (is_file($cacheFile) && (time() - filemtime($cacheFile)) < $ttl) {
     header('Content-Type: ' . $types[$ext]);
@@ -44,17 +56,21 @@ if (is_file($cacheFile) && (time() - filemtime($cacheFile)) < $ttl) {
     readfile($cacheFile);
     exit;
 }
-$url = 'https://wow.zamimg.com/modelviewer/' . $path;
 $ctx = stream_context_create(array('http' => array(
     'header' => "User-Agent: Mozilla/5.0\r\n",
     'ignore_errors' => true,
     'timeout' => 20,
 )));
-$data = @file_get_contents($url, false, $ctx);
-$status = 0;
-if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
-    $status = (int) $m[1];
+function armory_model_fetch($url, $ctx) {
+    $data = @file_get_contents($url, false, $ctx);
+    $status = 0;
+    if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
+        $status = (int) $m[1];
+    }
+    return array($data, $status);
 }
+list($data, $status) = armory_model_fetch(
+    'https://wow.zamimg.com/modelviewer/' . $path, $ctx);
 if ($data === false || $status !== 200) {
     // Serve a stale cache copy rather than breaking the sheet.
     if (is_file($cacheFile)) {
@@ -63,29 +79,37 @@ if ($data === false || $status !== 200) {
         exit;
     }
     if (preg_match('#^live/meta/(item|armor)/#', $path)) {
-        // Many weapon display IDs (about half of the staves in
-        // model-items.json) have no metadata in the live CDN, so
-        // the weapon silently vanished from the model, but the
-        // same display ID exists under the wrath prefix in the
-        // identical format, and its model/texture files are in
-        // the live tree. Fall back to the wrath metadata and
-        // cache it under the live path.
-        $wrathUrl = 'https://wow.zamimg.com/modelviewer/wrath/'
-            . substr($path, strlen('live/'));
-        $wrathData = @file_get_contents($wrathUrl, false, $ctx);
-        $wrathStatus = 0;
-        if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
-            $wrathStatus = (int) $m[1];
-        }
-        if ($wrathData !== false && $wrathStatus === 200) {
-            if (!is_dir($cacheDir)) {
-                @mkdir($cacheDir, 0777, true);
+        $rel = substr($path, strlen('live/'));
+        $candidates = array($rel);
+        // Old 3.3.5 display ID for retail IDs with no metadata
+        // under any prefix (see header comment).
+        if (preg_match('#^meta/(?:item|armor/\d+)/(\d+)\.json$#', $rel, $m)) {
+            $fallbackFile = __DIR__ . '/includes/model-items-fallback.json';
+            if (is_file($fallbackFile)) {
+                $fallback = json_decode(file_get_contents($fallbackFile), true);
+                if (is_array($fallback) && isset($fallback[$m[1]])) {
+                    $old = (int) $fallback[$m[1]];
+                    $candidates[] = preg_replace('#\d+\.json$#', $old . '.json', $rel);
+                    $candidates[] = 'meta/item/' . $old . '.json';
+                }
             }
-            @file_put_contents($cacheFile, $wrathData, LOCK_EX);
-            header('Content-Type: application/json');
-            header('Cache-Control: public, max-age=86400');
-            echo $wrathData;
-            exit;
+        }
+        foreach (array_unique($candidates) as $candidate) {
+            foreach (array('wrath', 'cata', 'tbc', 'classic', 'mop') as $prefix) {
+                list($altData, $altStatus) = armory_model_fetch(
+                    'https://wow.zamimg.com/modelviewer/' . $prefix . '/' . $candidate,
+                    $ctx);
+                if ($altData !== false && $altStatus === 200) {
+                    if (!is_dir($cacheDir)) {
+                        @mkdir($cacheDir, 0777, true);
+                    }
+                    @file_put_contents($cacheFile, $altData, LOCK_EX);
+                    header('Content-Type: application/json');
+                    header('Cache-Control: public, max-age=86400');
+                    echo $altData;
+                    exit;
+                }
+            }
         }
         // No metadata anywhere: answer with empty item metadata
         // so the viewer skips that item instead of failing the

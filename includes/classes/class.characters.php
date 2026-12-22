@@ -1591,8 +1591,14 @@ Class Characters {
                     // not exist in the live CDN, so the model rendered
                     // naked. includes/model-items.json maps item entry to
                     // array(retail InventoryType, retail display ID),
-                    // built from the 9.2.0 DBC data in
-                    // r-o-b-o-t-o/azerothcore-armory (MIT License).
+                    // built from retail DBC data (ItemModifiedAppearance
+                    // -> ItemAppearance, Item.InventoryType). It must
+                    // cover one-hand weapons (13), shields (14) and
+                    // tabards (19): an earlier build filtered those
+                    // types out, so most one-hand weapons fell back
+                    // to the old display ID, whose metadata is often
+                    // missing from every CDN, and rendered invisible
+                    // (Celle's dagger).
                     static $modelItems = null;
                     if($modelItems === null) {
                         $mapFile = dirname(__FILE__) . '/../model-items.json';
@@ -1621,7 +1627,7 @@ Class Characters {
                             // the viewer at all.
                             $invType = (int) $rowsByEntry[$entry]['InventoryType'];
                             $display = (int) $rowsByEntry[$entry]['displayid'];
-                            if($display <= 0 || !in_array($invType, array(1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 25, 26))) {
+                            if($display <= 0 || !in_array($invType, array(1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 29))) {
                                 continue;
                             }
                         } else {
@@ -1633,9 +1639,16 @@ Class Characters {
                         // weapons).
                         // main hand and off hand never collide in
                         // the viewer's InventoryType-keyed item map.
-                        if($slot == 15 && in_array($invType, array(13, 17, 21, 25, 26))) {
+                        if($entry == 5976) {
+                            // Guild Tabard renders blank otherwise.
+                            continue;
+                        }
+                        if($display <= 0) {
+                            continue;
+                        }
+                        if($slot == 15 && in_array($invType, array(13, 15, 17, 21, 23, 24, 25, 26, 29))) {
                             $invType = 21;
-                        } elseif($slot == 16 && in_array($invType, array(13, 17, 21, 22, 23))) {
+                        } elseif($slot == 16 && in_array($invType, array(13, 15, 17, 21, 22, 23, 24, 25, 26, 29))) {
                             $invType = 22;
                         }
                         $items[] = array($invType, $display);
