@@ -15,9 +15,7 @@ function $blizz(e) {
 		return document.getElementById(e);
 	return e;
 }
-String.prototype.trim = function() {
-	return this.replace(/^\s+|\s+$/g, '');
-}
+// String.prototype.trim is native in modern browsers; do not override it.
 function indexOf(array, elt /*, from*/) {
 	// SpiderMonkey implementation
 	var len = array.length;

@@ -15,9 +15,7 @@ function $(e) {
     	return document.getElementById(e);
 	return e;
 }
-String.prototype.trim = function() {
-	return this.replace(/^\s+|\s+$/g, '');
-}
+// String.prototype.trim is native in modern browsers; do not override it.
 // Do not prototype Object or Array if using for-in loops
 function indexOf(array, elt /*, from*/) {
 	// SpiderMonkey imlementation

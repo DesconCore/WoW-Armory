@@ -192,7 +192,7 @@
 			
 			function moveToLastPage(table) {
 				var c = table.config;
-				c.page = (c.totalPages-1);
+				c.page = Math.max(0, c.totalPages-1);
 				moveToPage(table);
 			}
 			
@@ -200,7 +200,7 @@
 				var c = table.config;
 				c.page++;
 				if(c.page >= (c.totalPages-1)) {
-					c.page = (c.totalPages-1);
+					c.page = Math.max(0, c.totalPages-1);
 				}
 				moveToPage(table);
 			}
@@ -269,8 +269,9 @@
 				}
 			
 				
-				if( c.page >= c.totalPages ) {
+				if( c.totalPages > 0 && c.page >= c.totalPages ) {
         			moveToLastPage(table);
+					return;
 				}
 				
 				updatePageDisplay(c,table);
