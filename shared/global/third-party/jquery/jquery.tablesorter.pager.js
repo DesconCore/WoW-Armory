@@ -4,7 +4,7 @@
 			
 			function updatePageDisplay(c,table) {
 				
-				var currSearchType = $("#searchTypeHolder")[0].innerHTML;
+				var currSearchType = $("#searchTypeHolder").html() || "";
 				
 				if(currSearchType != ""){
 					currSearchType = "_"+currSearchType;
@@ -23,7 +23,7 @@
 				switch(c.totalPages){
 					case 0:
 					case 1:						
-						$(pageSelect1)[0].innerHTML = "1"
+						$(pageSelect1).html("1");
 						$(pageSelect2).hide();
 						$(pageSelect3).hide();					
 						
@@ -31,17 +31,17 @@
 						
 						break;
 					case 2:
-						$(pageSelect1)[0].innerHTML = "1";
-						$(pageSelect2)[0].innerHTML = "2";
+						$(pageSelect1).html("1");
+						$(pageSelect2).html("2");
 						$(pageSelect3).hide();
 						enableArrows(c, { prevArrow: true, nextArrow: true, lastArrow: true, firstArrow: true });
 						break;
 					case 3:
 						enableArrows(c, { prevArrow: true, nextArrow: true, lastArrow: true, firstArrow: true });
 					
-						$(pageSelect1)[0].innerHTML = "1";
-						$(pageSelect2)[0].innerHTML = "2";
-						$(pageSelect3)[0].innerHTML = "3"
+						$(pageSelect1).html("1");
+						$(pageSelect2).html("2");
+						$(pageSelect3).html("3");
 						
 						$(pageSelect1).show();
 						$(pageSelect2).show();
@@ -53,13 +53,13 @@
 					
 						//last page or 2nd to last page
 						if((currPage == c.totalPages) || (currPage == c.totalPages-1)){
-							$(pageSelect1)[0].innerHTML = c.totalPages-2;	
-							$(pageSelect2)[0].innerHTML = c.totalPages-1;
-							$(pageSelect3)[0].innerHTML = c.totalPages;
+							$(pageSelect1).html(c.totalPages-2);	
+							$(pageSelect2).html(c.totalPages-1);
+							$(pageSelect3).html(c.totalPages);
 						}else{
-							$(pageSelect1)[0].innerHTML = currPage;
-							$(pageSelect2)[0].innerHTML = currPage+1;
-							$(pageSelect3)[0].innerHTML = currPage+2;
+							$(pageSelect1).html(currPage);
+							$(pageSelect2).html(currPage+1);
+							$(pageSelect3).html(currPage+2);
 						}
 						$(pageSelect1).show();
 						$(pageSelect2).show();
@@ -110,7 +110,7 @@
 			
 			function disableArrows(c, arrowOptions){
 	
-				var currSearchType = $("#searchTypeHolder").html();				
+				var currSearchType = $("#searchTypeHolder").html() || "";				
 				var tabPrefix = (currSearchType != "") ? "#tab" + currSearchType + " " : "";
 				
 				//store reference
@@ -144,7 +144,7 @@
 			
 			function enableArrows(c, arrowOptions){				
 				
-				var currSearchType = $("#searchTypeHolder").html();
+				var currSearchType = $("#searchTypeHolder").html() || "";
 				
 				var tabPrefix = (currSearchType != "") ? "#tab" + currSearchType + " " : "";
 				
@@ -179,7 +179,7 @@
 			
 			function setPageSize(table,size) {			
 				var c = table.config;
-				c.size = size;
+				c.size = parseInt(size, 10) || c.size || 10;
 				c.totalPages = Math.ceil(c.totalRows / c.size);
 				c.pagerPositionSet = false;
 				moveToPage(table);				
@@ -237,6 +237,7 @@
 			function renderTable(table,rows) {
 				
 				var c = table.config;
+				rows = rows || [];
 				var l = rows.length;
 				var s = (c.page * c.size);
 				var e = (s + c.size);
@@ -247,23 +248,23 @@
 				var tableBody = $(table.tBodies[0]);
 				
 				//store first row html
-				var tempRowHTML = rows[0][0].innerHTML
+				var tempRowHTML = (rows[0] && rows[0][0]) ? rows[0][0].innerHTML : "";
 				
 				//make sure it shows 0 results if colspan exists
-				if(tempRowHTML.indexOf("colspan") == -1){
-					$(c.cssCurrResults)[0].innerHTML = rows.length.toString();
+				if(rows.length && tempRowHTML.indexOf("colspan") == -1){
+					$(c.cssCurrResults).html(rows.length.toString());
 				}else{
-					$(c.cssCurrResults)[0].innerHTML = "0";
+					$(c.cssCurrResults).html("0");
 				}			
 				
 				// clear the table body				
 				$.tablesorter.clearTableBody(table);			
 
 				for(var i = s; i < e; i++) {					
-					var o = rows[i];
+					var o = rows[i] || [];
 					var l = o.length;
 					for(var j=0; j < l; j++) {						
-						tableBody[0].appendChild(o[j]);
+						if(tableBody[0]) tableBody[0].appendChild(o[j]);
 					}
 				}
 			
@@ -275,6 +276,7 @@
 				updatePageDisplay(c,table);
 			}
 			this.appender = function(table,rows) {
+				rows = rows || [];
 				
 				var c = table.config;
 				
@@ -314,16 +316,16 @@
 				
 				return this.each(function() {	
 					
-					config = $.extend(this.config, $.tablesorterPager.defaults, settings);
+					this.config = this.config || {}; config = $.extend(this.config, $.tablesorterPager.defaults, settings);
 					
 					var table = this, pager = config.container;
 				
 					$(this).trigger("appendCache");
 					
-					config.size = parseInt($("#pageSize",pager).val());
+					config.size = parseInt($("#pageSize",pager).val(), 10) || config.size || 10;
 					
 					//list total results number
-					$(this.totalResults)[0].innerHTML = config.rowsCopy.length.toString();
+					config.rowsCopy = config.rowsCopy || []; $(config.cssTotalResults).html(config.rowsCopy.length.toString());
 					
 					/* when users change the page in the input box */
 					$(config.cssPageDisplay).keyup(function(e){														
