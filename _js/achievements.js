@@ -245,14 +245,31 @@ Armory.DropdownForm.prototype = {
 	}
 }
 
+// The category endpoint is transformed to an HTML fragment on the
+// server (browsers no longer apply XSLT), so fetch it as text and
+// insert it. The old Sarissa loader expected raw XML plus a
+// client-side XSLTProcessor, got HTML instead, and every category
+// rendered empty.
 Sarissa.updateContentFromURIMultiRoot = function(sFromUrl, oTargetElement, callback, append) {
 	var tmpContainer = document.createElement('div');
+	var xmlhttp = new XMLHttpRequest();
 
-	Sarissa.updateContentFromURI(sFromUrl, tmpContainer, null, function() {
+	xmlhttp.open("GET", sFromUrl, true);
+	xmlhttp.onreadystatechange = function() {
+		if(xmlhttp.readyState != 4)
+			return;
+
+		var html = xmlhttp.responseText || '';
+		// Drop the XML declaration / stylesheet instruction the
+		// transform leaves in front of the fragment.
+		html = html.replace(/^\s*<\?xml[\s\S]*?\?>/, '')
+		           .replace(/^\s*<\?xml-stylesheet[\s\S]*?\?>/, '');
+		tmpContainer.innerHTML = html;
+
 		var children = [];
 		// The response may be empty (or whitespace only) for a category
-		// with nothing to show; then there is no root element to unwrap
-		// and removeChild(null) throws. Find the first element child.
+		// with nothing to show; then there is no root element to unwrap.
+		// Find the first element child (the root placeholder node).
 		var container = null;
 		for(var i = 0; i < tmpContainer.childNodes.length; i++) {
 			if(tmpContainer.childNodes[i].nodeType == 1) {
@@ -275,6 +292,6 @@ Sarissa.updateContentFromURIMultiRoot = function(sFromUrl, oTargetElement, callb
 
 		if(callback)
 			callback(sFromUrl, children);
-	});
+	};
+	xmlhttp.send(null);
 }
-
