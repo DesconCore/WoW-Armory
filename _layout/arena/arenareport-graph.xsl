@@ -81,7 +81,7 @@
 				<xsl:value-of select="$loc/strs/arenaReport/str[@id='nogames']"/>
 				<xsl:if test="/page/gameListingChart/games/@historyAvailable = 'false'">
 					<br /><br />
-					Match-by-match history is not recorded by AzerothCore, so there is no rating graph to draw. The team's current rating and season/week record are shown instead.
+					Match-by-match history is recorded by the optional mod-armory module. No matches are recorded for this team yet, so the team's current rating and season/week record are shown instead.
 					<br /><br />
 					Current rating: <xsl:value-of select="/page/gameListingChart/arenaTeam/@rating" />
 					<br />
@@ -186,7 +186,7 @@
 		</div>
 		
 
-        <div id="graphNone">The rating graph used to be drawn with Flash, which browsers no longer run. The match table below lists the games instead.</div>
+        <div id="graphNone">Rating graph</div>
 	</div>
 
     <div id="matchHolder">
@@ -331,22 +331,7 @@
 							</xsl:choose>
 						</td>                    
 						<td class="rightNum"><xsl:value-of select="@r" /></td>
-						<td class="rightNum">
-							<!-- calc change -->
-							<xsl:choose>
-								<xsl:when test="position() = 1">
-									<xsl:call-template name="ratingChange">
-										<xsl:with-param name="ratingNum" select="current()/@r - 0" />
-									</xsl:call-template>
-								</xsl:when>
-								<xsl:otherwise>
-									<xsl:variable name="lastPos" select="position() - 1" />
-									<xsl:call-template name="ratingChange">
-										<xsl:with-param name="ratingNum" select="current()/@r - /page/gameListingChart/games/game[$lastPos]/@r" />
-									</xsl:call-template>
-								</xsl:otherwise>
-							</xsl:choose>
-						</td>
+						<td class="rightNum"><xsl:call-template name="ratingChange"><xsl:with-param name="ratingNum" select="@rd" /></xsl:call-template></td>
 						<td style="font-weight: normal;">
 							<span style="display: none;"><xsl:value-of select="@st" /></span>
 							<span class="timeFormat"><xsl:value-of select="@st" /></span>

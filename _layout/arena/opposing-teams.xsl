@@ -83,7 +83,7 @@
 <xsl:template name="opponentHistoryContent">
 	<xsl:if test="not(/page/arenaGameOpposingTeamsReport/opposingTeam) and /page/arenaGameOpposingTeamsReport/@historyAvailable = 'false'">
 		<div id="graphNone" style="padding: 10px; text-align:center;">
-			Opponent-by-opponent history is not recorded by AzerothCore. The team's current rating and season/week record are shown instead.
+			Opponent-by-opponent history is recorded by the optional mod-armory module. No matches are recorded for this team yet, so the team's current rating and season/week record are shown instead.
 			<br /><br />
 			Current rating: <xsl:value-of select="/page/arenaGameOpposingTeamsReport/arenaTeam/@rating" />
 			<br />

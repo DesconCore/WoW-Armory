@@ -39,8 +39,10 @@ reputation, guilds, arena teams and ladders, items and search.
 > tables, so they are not shown), and the arena match-history graph /
 > opposing-teams pages show the team's current rating and
 > season/week record instead of breaking. Match-by-match arena
-> history is simply not recorded by AzerothCore, so there is no
-> rating graph, opposing-teams report or single-match page. The
+> history is not recorded by stock AzerothCore; with the optional
+> mod-armory module (below) every rated match is recorded and the
+> rating graph, opposing-teams report, recent matches on the team
+> page and single-match page all work. The
 > project needs no patched core at all: it only reads the standard
 > AzerothCore databases. Pages are now rendered to HTML on the server
 > (PHP `xsl` extension), since current Chrome removed browser-side
@@ -103,7 +105,7 @@ items and holding the equipped weapons. Drag to rotate the model.
    is no longer used (`3DViewer_info.txt` only describes that removed
    viewer).
 
-## Exact character sheet values (optional module)
+## Exact character sheet values and arena history (optional module)
 
 Out of the box, the sheet is built from the stock AzerothCore tables
 plus equipment estimates, so a few values can differ slightly from
@@ -113,7 +115,11 @@ regeneration), install the companion AzerothCore module
 [mod-armory](https://github.com/DesconCore/mod-armory): it saves the
 full character sheet to the `armory_character_stats` table on logout,
 and this site prefers those values whenever a row exists for the
-character. The site keeps working without the module.
+character. The module also records every rated arena match to
+`armory_arena_history`, which powers the match-history rating graph,
+opposing-teams report, recent matches on the team page and the
+single-match report. The site keeps working without the module;
+those pages then show the team's current record with a notice.
 
 ## Notes
 

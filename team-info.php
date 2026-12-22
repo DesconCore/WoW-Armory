@@ -111,6 +111,15 @@ if(isset($team_info['members'])) {
     }
 }
 $xml->XMLWriter()->endElement();    //members
+$xml->XMLWriter()->startElement('recentGames');
+foreach($arenateams->GetRecentArenaGames(10) as $recent_game) {
+    $xml->XMLWriter()->startElement('game');
+    foreach($recent_game as $game_key => $game_value) {
+        $xml->XMLWriter()->writeAttribute($game_key, $game_value);
+    }
+    $xml->XMLWriter()->endElement(); //game
+}
+$xml->XMLWriter()->endElement();    //recentGames
 $xml->XMLWriter()->endElement();   //arenaTeam
 $xml->XMLWriter()->endElement();  //teamInfo
 $xml->XMLWriter()->endElement(); //page

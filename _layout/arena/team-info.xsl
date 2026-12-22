@@ -187,6 +187,58 @@
             </tbody>
         </table>
     </div>
+
+    <xsl:if test="/page/teamInfo/arenaTeam/recentGames/game">
+        <div class="filterTitle">Recent Matches</div>
+        <div class="data">
+            <table class="data-table" cellpadding="0" cellspacing="0" style="width: 100%">
+                <thead>
+                    <tr class="masthead">
+                        <th style="text-align:left;">Opponent</th>
+                        <th style="text-align:left;">Result</th>
+                        <th style="text-align:left;">Rating</th>
+                        <th style="text-align:left;">Change</th>
+                        <th style="text-align:left;">Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <xsl:for-each select="/page/teamInfo/arenaTeam/recentGames/game">
+                        <tr>
+                            <td><a href="team-info.xml?{@teamUrl}"><xsl:value-of select="@opponentName" /></a></td>
+                            <td>
+                                <xsl:choose>
+                                    <xsl:when test="@result = 'win'"><span style="color: #336600; font-weight: bold;">Win</span></xsl:when>
+                                    <xsl:when test="@result = 'loss'"><span style="color: #CC0000; font-weight: bold;">Loss</span></xsl:when>
+                                    <xsl:otherwise>Draw</xsl:otherwise>
+                                </xsl:choose>
+                            </td>
+                            <td class="rightNum"><xsl:value-of select="@ratingAfter" /></td>
+                            <td class="rightNum">
+                                <xsl:choose>
+                                    <xsl:when test="@ratingChange &gt; 0"><span style="color: #336600; font-weight: bold;">+<xsl:value-of select="@ratingChange" /></span></xsl:when>
+                                    <xsl:when test="@ratingChange &lt; 0"><span style="color: #CC0000; font-weight: bold;"><xsl:value-of select="@ratingChange" /></span></xsl:when>
+                                    <xsl:otherwise>0</xsl:otherwise>
+                                </xsl:choose>
+                            </td>
+                            <td><a href="arena-game.xml?gid={@id}"><xsl:value-of select="@matchTime" /></a></td>
+                        </tr>
+                    </xsl:for-each>
+                </tbody>
+            </table>
+        </div>
+        <script type="text/javascript">
+            // matchTime is a unix timestamp; show it as a local date.
+            (function() {
+                var cells = document.querySelectorAll('a[href^="arena-game.xml?gid="]');
+                for (var i = 0; i &lt; cells.length; i++) {
+                    var ts = parseInt(cells[i].textContent, 10);
+                    if (!isNaN(ts)) {
+                        cells[i].textContent = new Date(ts * 1000).toLocaleString();
+                    }
+                }
+            })();
+        </script>
+    </xsl:if>
 </xsl:template>
 
 

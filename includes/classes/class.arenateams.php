@@ -138,6 +138,20 @@ Class Arenateams {
         $arenateaminfo['data']['teamSize'] = $this->teamtype;
         $arenateaminfo['data']['teamUrl'] = sprintf('r=%s&t=%s', urlencode(Armory::$currentRealmInfo['name']), urlencode($this->teamname));
         $arenateaminfo['data']['url'] = sprintf('r=%s&ts=%d&t=%s', urlencode(Armory::$currentRealmInfo['name']), $this->teamtype, urlencode($this->teamname));
+        // Highest/lowest rating from the recorded match history
+        // (mod-armory); without it, both are the current rating.
+        $arenateaminfo['data']['highestRating'] = (int) $arenateaminfo['data']['rating'];
+        $arenateaminfo['data']['lowestRating'] = (int) $arenateaminfo['data']['rating'];
+        Armory::$cDB->SkipNextError();
+        $rating_range = Armory::$cDB->selectRow(
+            "SELECT MIN(CASE WHEN `winnerTeamId`=%d THEN `winnerRatingAfter` ELSE `loserRatingAfter` END) AS `lowest`, "
+            . "MAX(CASE WHEN `winnerTeamId`=%d THEN `winnerRatingAfter` ELSE `loserRatingAfter` END) AS `highest` "
+            . "FROM `armory_arena_history` WHERE `winnerTeamId`=%d OR `loserTeamId`=%d",
+            $this->arenateamid, $this->arenateamid, $this->arenateamid, $this->arenateamid);
+        if($rating_range && $rating_range['highest'] !== null) {
+            $arenateaminfo['data']['highestRating'] = max((int) $rating_range['highest'], (int) $arenateaminfo['data']['rating']);
+            $arenateaminfo['data']['lowestRating'] = min((int) $rating_range['lowest'], (int) $arenateaminfo['data']['rating']);
+        }
         $arenateaminfo['emblem'] = self::GetArenaTeamEmblem();
         if(is_array($this->players)) {
             $arenateaminfo['members'] = $this->players;
@@ -502,20 +516,158 @@ Class Arenateams {
     }
 
     /**
-     * Match-by-match arena history is not recorded by AzerothCore,
-     * so the chart/opposing pages always show the team's current
-     * stats with a notice, and a single match page is not found.
+     * Rated arena match history recorded by the optional mod-armory
+     * module in armory_arena_history. Without the module (or before
+     * the first recorded match) every method below quietly returns
+     * empty/false and the pages show their notice with the team's
+     * current record instead.
      * @category Arenateams class
      * @access   public
      * @return   bool
      **/
     public function MatchHistoryAvailable() {
-        return false;
+        if(!$this->arenateamid) {
+            return false;
+        }
+        Armory::$cDB->SkipNextError();
+        return (bool) Armory::$cDB->selectCell(
+            "SELECT 1 FROM `armory_arena_history` WHERE `winnerTeamId`=%d OR `loserTeamId`=%d LIMIT 1",
+            $this->arenateamid, $this->arenateamid);
     }
 
+    /**
+     * Recent recorded matches for the current team, newest first,
+     * normalized to this team's point of view.
+     * @param    int $limit
+     * @return   array
+     **/
+    public function GetRecentArenaGames($limit = 10) {
+        $games = array();
+        foreach(self::GetArenaHistoryRows($limit) as $row) {
+            $games[] = self::NormalizeHistoryRow($row);
+        }
+        return $games;
+    }
+
+    private function GetArenaHistoryRows($limit = 500) {
+        if(!$this->arenateamid) {
+            return array();
+        }
+        Armory::$cDB->SkipNextError();
+        $rows = Armory::$cDB->select(
+            "SELECT * FROM `armory_arena_history` WHERE `winnerTeamId`=%d OR `loserTeamId`=%d "
+            . "ORDER BY `matchTime` DESC, `id` DESC LIMIT %d",
+            $this->arenateamid, $this->arenateamid, (int) $limit);
+        return is_array($rows) ? $rows : array();
+    }
+
+    private function NormalizeHistoryRow($row) {
+        $is_winner = (int) $row['winnerTeamId'] === (int) $this->arenateamid;
+        $opponent_id = $is_winner ? (int) $row['loserTeamId'] : (int) $row['winnerTeamId'];
+        $opponent_name = $is_winner ? $row['loserTeamName'] : $row['winnerTeamName'];
+        return array(
+            'id' => (int) $row['id'],
+            'matchTime' => (int) $row['matchTime'],
+            'arenaType' => (int) $row['arenaType'],
+            'mapId' => (int) $row['mapId'],
+            'duration' => (int) $row['duration'],
+            'result' => !empty($row['isDraw']) ? 'draw' : ($is_winner ? 'win' : 'loss'),
+            'opponentId' => $opponent_id,
+            'opponentName' => $opponent_name,
+            'ratingBefore' => (int) ($is_winner ? $row['winnerRatingBefore'] : $row['loserRatingBefore']),
+            'ratingAfter' => (int) ($is_winner ? $row['winnerRatingAfter'] : $row['loserRatingAfter']),
+            'ratingChange' => (int) ($is_winner ? $row['winnerRatingChange'] : $row['loserRatingChange']),
+            'opponentRatingBefore' => (int) ($is_winner ? $row['loserRatingBefore'] : $row['winnerRatingBefore']),
+            'opponentRatingAfter' => (int) ($is_winner ? $row['loserRatingAfter'] : $row['winnerRatingAfter']),
+            'teamUrl' => sprintf('r=%s&t=%s', urlencode(Armory::$currentRealmInfo['name']), urlencode($opponent_name)),
+        );
+    }
+
+    private function ExistingTeamIds($team_ids) {
+        $existing = array();
+        $team_ids = array_values(array_unique(array_filter(array_map('intval', $team_ids))));
+        if(!$team_ids) {
+            return $existing;
+        }
+        Armory::$cDB->SkipNextError();
+        $rows = Armory::$cDB->select(
+            "SELECT `arenaTeamId` AS `id` FROM `arena_team` WHERE `arenaTeamId` IN (%s)",
+            implode(',', $team_ids));
+        if(is_array($rows)) {
+            foreach($rows as $row) {
+                $existing[(int) $row['id']] = true;
+            }
+        }
+        return $existing;
+    }
+
+    public static function ArenaMapName($map_id) {
+        $maps = array(
+            559 => 'Nagrand Arena',
+            562 => "Blade's Edge Arena",
+            572 => 'Ruins of Lordaeron',
+            617 => 'Dalaran Arena',
+            618 => 'The Ring of Valor',
+        );
+        return isset($maps[$map_id]) ? $maps[$map_id] : 'Arena';
+    }
+
+    /**
+     * Single recorded match for arena-game.php.
+     * @category Arenateams class
+     * @access   public
+     * @return   array|bool
+     **/
     public function GetGameInfo() {
-        // No per-match history is recorded by the core.
-        return false;
+        if(!$this->gameid) {
+            return false;
+        }
+        Armory::$cDB->SkipNextError();
+        $row = Armory::$cDB->selectRow(
+            "SELECT * FROM `armory_arena_history` WHERE `id`=%d LIMIT 1", (int) $this->gameid);
+        if(!$row) {
+            return false;
+        }
+        $existing = self::ExistingTeamIds(array($row['winnerTeamId'], $row['loserTeamId']));
+        $make_team = function($team_id, $team_name, $result, $rating_after, $rating_change) use ($existing) {
+            $team = array(
+                'name' => $team_name,
+                'realm' => Armory::$currentRealmInfo['name'],
+                'result' => $result,
+                'ratingNew' => (int) $rating_after,
+                'ratingDelta' => (int) $rating_change,
+                'deleted' => isset($existing[(int) $team_id]) ? 'false' : 'true',
+                'teamUrl' => sprintf('r=%s&t=%s', urlencode(Armory::$currentRealmInfo['name']), urlencode($team_name)),
+                'emblemBackground' => '0x000000',
+                'emblemBorderColor' => '0x000000',
+                'emblemIconColor' => '0xFFFFFF',
+                'emblemIconStyle' => 1,
+            );
+            if(isset($existing[(int) $team_id])) {
+                $emblem = $this->GetArenaTeamEmblem((int) $team_id);
+                if(is_array($emblem)) {
+                    $team['emblemBackground'] = $emblem['background'];
+                    $team['emblemBorderColor'] = $emblem['borderColor'];
+                    $team['emblemIconColor'] = $emblem['iconColor'];
+                    $team['emblemIconStyle'] = $emblem['iconStyle'];
+                }
+            }
+            return array('teamData' => $team, 'members' => array());
+        };
+        return array(
+            'gameData' => array(
+                'id' => (int) $row['id'],
+                'teamSize' => (int) $row['arenaType'],
+                'map' => self::ArenaMapName((int) $row['mapId']),
+                'matchStartTime' => ((int) $row['matchTime'] - (int) $row['duration']) * 1000,
+                'matchLength' => (int) $row['duration'],
+                'realmOffset' => 0,
+                'battleGroup' => Armory::$armoryconfig['defaultBGName'],
+                'isDraw' => !empty($row['isDraw']) ? 'true' : 'false',
+            ),
+            $make_team($row['winnerTeamId'], $row['winnerTeamName'], 'win', $row['winnerRatingAfter'], $row['winnerRatingChange']),
+            $make_team($row['loserTeamId'], $row['loserTeamName'], 'loss', $row['loserRatingAfter'], $row['loserRatingChange']),
+        );
     }
 
     /**
@@ -530,26 +682,89 @@ Class Arenateams {
     }
 
     /**
-     * Builds game list for current arena team. There is no
-     * per-match history to chart; the page shows the team's
-     * current rating/record instead.
+     * Builds game list for current arena team from the recorded
+     * match history, oldest first for the rating graph/table.
      * @category Arenateams class
      * @access   public
      * @return   array
      **/
     public function BuildGameChart() {
-        return array();
+        $rows = array_reverse(self::GetArenaHistoryRows(500));
+        $opponent_ids = array();
+        $games = array();
+        foreach($rows as $row) {
+            $game = self::NormalizeHistoryRow($row);
+            $opponent_ids[] = $game['opponentId'];
+            $games[] = $game;
+        }
+        $existing = self::ExistingTeamIds($opponent_ids);
+        $chart = array();
+        foreach($games as $game) {
+            $chart[] = array(
+                'id' => $game['id'],
+                'ot' => $game['opponentName'],
+                'r' => $game['ratingAfter'],
+                'rd' => $game['ratingChange'],
+                'result' => $game['result'],
+                'st' => $game['matchTime'] * 1000,
+                'duration' => $game['duration'],
+                'mapId' => $game['mapId'],
+                'realmOffset' => 0,
+                'deleted' => isset($existing[$game['opponentId']]) ? 'false' : 'true',
+                'teamUrl' => $game['teamUrl'],
+            );
+        }
+        return $chart;
     }
 
     /**
-     * Build opponents list for current arena team. Opponents per
-     * match are not recorded by the core.
+     * Build opponents list for current arena team, aggregated from
+     * the recorded match history.
      * @category Arenateams class
      * @access   public
      * @return   array
      **/
     public function BuildOpposingTeamList() {
-        return array();
+        $opponents = array();
+        foreach(self::GetArenaHistoryRows(1000) as $row) {
+            $game = self::NormalizeHistoryRow($row);
+            $key = $game['opponentId'];
+            if(!isset($opponents[$key])) {
+                $opponents[$key] = array(
+                    'teamName' => $game['opponentName'],
+                    'realm' => Armory::$currentRealmInfo['name'],
+                    'games' => 0,
+                    'wins' => 0,
+                    'losses' => 0,
+                    'draws' => 0,
+                    'rd' => 0,
+                    'teamUrl' => $game['teamUrl'],
+                    'opponentId' => $key,
+                );
+            }
+            $opponents[$key]['games']++;
+            if($game['result'] === 'win') {
+                $opponents[$key]['wins']++;
+            }
+            elseif($game['result'] === 'loss') {
+                $opponents[$key]['losses']++;
+            }
+            else {
+                $opponents[$key]['draws']++;
+            }
+            $opponents[$key]['rd'] += $game['ratingChange'];
+        }
+        $existing = self::ExistingTeamIds(array_keys($opponents));
+        $list = array();
+        foreach($opponents as $opponent) {
+            $opponent['winPer'] = $opponent['games'] > 0
+                ? round(($opponent['wins'] / $opponent['games']) * 100) : 0;
+            $opponent['deleted'] = isset($existing[$opponent['opponentId']]) ? 'false' : 'true';
+            unset($opponent['opponentId']);
+            $list[] = $opponent;
+        }
+        usort($list, function($a, $b) { return $b['games'] - $a['games']; });
+        return $list;
     }
 }
 ?>
