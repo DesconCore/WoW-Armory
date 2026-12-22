@@ -91,13 +91,17 @@ Armory.Achievements = {
 			var loadingMsg = Armory.Achievements.cache['loading'];
 			var query = Armory.Achievements._getParams() + "&c=" + categoryId;
 
-			loadingMsg.style.display = '';
-			container.append(loadingMsg);
+			if(loadingMsg) {
+				loadingMsg.style.display = '';
+				container.append(loadingMsg);
+			}
 			Sarissa.updateContentFromURIMultiRoot(Armory.Achievements.dataURI + "?" + query, container[0],
 					function(url, nodes) {
-						if(append)
+						if(append && loadingMsg && loadingMsg.parentNode)
 							loadingMsg.parentNode.removeChild(loadingMsg);
-						Armory.Achievements.cache[categoryId] = nodes;
+						// do not cache an empty response: a later click should retry
+						if(nodes && nodes.length)
+							Armory.Achievements.cache[categoryId] = nodes;
 						if(achOpenCallback)
 							achOpenCallback();
 					},
@@ -142,8 +146,9 @@ Armory.Achievements.functions = {
 		load: function(categoryId, achievementId) {
 			var container = $('#achievements-content');
 
-			while(container[0].tBodies.length)
-				container[0].removeChild(container[0].tBodies[0]);
+			if(container[0] && container[0].tBodies)
+				while(container[0].tBodies.length)
+					container[0].removeChild(container[0].tBodies[0]);
 
 			Armory.Achievements._load(container, categoryId, achievementId, true);
 		},
@@ -245,16 +250,27 @@ Sarissa.updateContentFromURIMultiRoot = function(sFromUrl, oTargetElement, callb
 
 	Sarissa.updateContentFromURI(sFromUrl, tmpContainer, null, function() {
 		var children = [];
-		var container = tmpContainer.removeChild(tmpContainer.firstChild);
+		// The response may be empty (or whitespace only) for a category
+		// with nothing to show; then there is no root element to unwrap
+		// and removeChild(null) throws. Find the first element child.
+		var container = null;
+		for(var i = 0; i < tmpContainer.childNodes.length; i++) {
+			if(tmpContainer.childNodes[i].nodeType == 1) {
+				container = tmpContainer.removeChild(tmpContainer.childNodes[i]);
+				break;
+			}
+		}
 
-		if(!append)
+		if(!append && oTargetElement)
 			while(oTargetElement.firstChild)
 				oTargetElement.removeChild(oTargetElement.firstChild);
 
-		for(var child; child = container.firstChild;) {
-			if(child.nodeType == 1) // container.normalize() not effective
-				children.push(child);
-			oTargetElement.appendChild(child);
+		if(container && oTargetElement) {
+			for(var child; child = container.firstChild;) {
+				if(child.nodeType == 1) // container.normalize() not effective
+					children.push(child);
+				oTargetElement.appendChild(child);
+			}
 		}
 
 		if(callback)
