@@ -1571,11 +1571,38 @@ Class Characters {
                     implode(',', $entries)
                 );
                 if(is_array($rows)) {
+                    // The modern viewer expects retail ItemDisplayInfo IDs
+                    // (via ItemModifiedAppearance -> ItemAppearance), not
+                    // the 3.3.5 item_template.displayid: most old IDs do
+                    // not exist in the live CDN, so the model rendered
+                    // naked. includes/model-items.json maps item entry to
+                    // array(retail InventoryType, retail display ID),
+                    // built from the 9.2.0 DBC data in
+                    // r-o-b-o-t-o/azerothcore-armory (MIT License).
+                    static $modelItems = null;
+                    if($modelItems === null) {
+                        $mapFile = dirname(__FILE__) . '/../model-items.json';
+                        $modelItems = is_file($mapFile)
+                            ? json_decode(file_get_contents($mapFile), true)
+                            : array();
+                        if(!is_array($modelItems)) {
+                            $modelItems = array();
+                        }
+                    }
                     foreach($rows as $row) {
+                        $entry = (int) $row['entry'];
+                        if(isset($modelItems[$entry])) {
+                            $items[] = array(
+                                (int) $modelItems[$entry][0],
+                                (int) $modelItems[$entry][1]
+                            );
+                            continue;
+                        }
+                        // Unmapped (custom) item: fall back to the old
+                        // display ID, skipping non-visual types.
                         $invType = (int) $row['InventoryType'];
                         $display = (int) $row['displayid'];
-                        // Skip non-visual types (0 = none, 28 = relic).
-                        if($display > 0 && $invType > 0 && $invType != 28) {
+                        if($display > 0 && in_array($invType, array(1, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 20, 21, 22, 23, 25, 26))) {
                             $items[] = array($invType, $display);
                         }
                     }
