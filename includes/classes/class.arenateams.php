@@ -273,8 +273,13 @@ Class Arenateams {
         // RANK is a reserved word in MySQL 8, so ordering by the
         // bare column name is a syntax error there; order by the
         // quoted ranking alias the queries below select instead.
-        if($order === 'rank') {
-            $order = '`ranking`';
+        // The core leaves rank at 0 until it assigns ladder ranks,
+        // so unranked teams sort after ranked ones and fall back to
+        // rating order (see the secondary ORDER BY below) instead
+        // of being filtered out of the ladder entirely.
+        $order_by_rank = ($order === 'rank');
+        if($order_by_rank) {
+            $order = '(CASE WHEN `ranking` > 0 THEN `ranking` ELSE 2147483647 END)';
         }
         if($num == true) {
             $summary = 0;
@@ -282,10 +287,10 @@ Class Arenateams {
                 $db = new Armory::$dbClass($realm_info['host_characters'], $realm_info['user_characters'], $realm_info['pass_characters'], $realm_info['port_characters'], $realm_info['name_characters'], $realm_info['charset_characters']);
 		 switch($this->m_server) {
             case SERVER_MANGOS:
-                $current_count = $db->selectCell("SELECT COUNT(`arena_team`.`arenateamid`) FROM `arena_team` AS `arena_team` LEFT JOIN `arena_team_stats` AS `arena_team_stats` ON `arena_team_stats`.`arenateamid` = `arena_team`.`arenateamid` WHERE `arena_team`.`type` = %d AND `arena_team_stats`.`rank` > 0", $type);
+                $current_count = $db->selectCell("SELECT COUNT(`arena_team`.`arenateamid`) FROM `arena_team` AS `arena_team` LEFT JOIN `arena_team_stats` AS `arena_team_stats` ON `arena_team_stats`.`arenateamid` = `arena_team`.`arenateamid` WHERE `arena_team`.`type` = %d", $type);
 		 break;
             case SERVER_TRINITY:
-	        $current_count = $db->selectCell("SELECT COUNT(`arena_team`.`arenateamid`) FROM `arena_team` AS `arena_team` WHERE `arena_team`.`type` = %d AND `arena_team`.`rank` > 0", $type);
+	        $current_count = $db->selectCell("SELECT COUNT(`arena_team`.`arenateamid`) FROM `arena_team` AS `arena_team` WHERE `arena_team`.`type` = %d", $type);
                 break;
                 }	 			 
                 $summary += $current_count;
@@ -316,8 +321,8 @@ Class Arenateams {
                         FROM `arena_team` AS `arena_team`
                         LEFT JOIN `arena_team_stats` AS `arena_team_stats` ON `arena_team_stats`.`arenateamid`=`arena_team`.`arenateamid`
                         LEFT JOIN `characters` AS `characters` ON `characters`.`guid`=`arena_team`.`captainguid`
-                        WHERE `arena_team`.`type`=%d AND `arena_team_stats`.`rank` > 0
-                        ORDER BY `lose` %s LIMIT %d, 20", $type, $sort, $page);
+                        WHERE `arena_team`.`type`=%d
+                        ORDER BY `lose` %s, `rating` DESC LIMIT %d, 20", $type, $sort, $page);
                         break;
                     case SERVER_TRINITY:
                         $realmArenaTeamInfo = $db->select("
@@ -334,8 +339,8 @@ Class Arenateams {
                         `arena_team`.`seasonGames`-`arena_team`.`seasonWins` AS `lose`
                         FROM `arena_team` AS `arena_team`
                         LEFT JOIN `characters` AS `characters` ON `characters`.`guid`=`arena_team`.`captainguid`
-                        WHERE `arena_team`.`type`=%d AND `arena_team`.`rank` > 0
-                        ORDER BY `lose` %s LIMIT %d, 20", $type, $sort, $page);
+                        WHERE `arena_team`.`type`=%d
+                        ORDER BY `lose` %s, `rating` DESC LIMIT %d, 20", $type, $sort, $page);
                         break;
                 }
             }
@@ -357,8 +362,8 @@ Class Arenateams {
                         FROM `arena_team` AS `arena_team`
                         LEFT JOIN `arena_team_stats` AS `arena_team_stats` ON `arena_team_stats`.`arenateamid`=`arena_team`.`arenaTeamId`
                         LEFT JOIN `characters` AS `characters` ON `characters`.`guid`=`arena_team`.`captainGuid`
-                        WHERE `arena_team`.`type`=%d AND `arena_team_stats`.`rank` > 0
-                        ORDER BY %s %s LIMIT %d, 20", $type, $order, $sort, $page);
+                        WHERE `arena_team`.`type`=%d
+                        ORDER BY %s %s, `rating` DESC LIMIT %d, 20", $type, $order, $sort, $page);
                         break;
                     case SERVER_TRINITY:
                         $realmArenaTeamInfo = $db->select("
@@ -374,12 +379,16 @@ Class Arenateams {
                         `characters`.`race`
                         FROM `arena_team` AS `arena_team`
                         LEFT JOIN `characters` AS `characters` ON `characters`.`guid`=`arena_team`.`captainGuid`
-                        WHERE `arena_team`.`type`=%d AND `arena_team`.`rank` > 0
-                        ORDER BY %s %s LIMIT %d, 20", $type, $order, $sort, $page);
+                        WHERE `arena_team`.`type`=%d
+                        ORDER BY %s %s, `rating` DESC LIMIT %d, 20", $type, $order, $sort, $page);
                         break;
                 }
             }
             foreach($realmArenaTeamInfo as $team) {
+                if($order_by_rank && empty($team['ranking'])) {
+                    // No stored rank yet: show the ladder position.
+                    $team['ranking'] = $page + $i + 1;
+                }
                 $result_areanteams[$i]['data'] = $team;
                 $result_areanteams[$i]['data']['num'] = $i+1;
                 $result_areanteams[$i]['data']['battleGroup'] = Armory::$armoryconfig['defaultBGName'];
@@ -467,7 +476,7 @@ Class Arenateams {
      * @return   int
      **/
     public function CountPageNum($type) {
-        return round(self::CountArenaTeams($type) / 20);
+        return max(1, (int) ceil(self::CountArenaTeams($type) / 20));
     }
 
     /**
