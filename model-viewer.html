@@ -235,6 +235,9 @@ $(window).on('load', function () {
           models: { type: ZamModelViewer.Wow.Types.CHARACTER, id: c.chrModel },
           mount: { type: ZamModelViewer.Wow.Types.NPC, id: 0 }
         });
+        // Zoom in so the character fills the parchment frame
+        // instead of standing small in the middle of it.
+        if (window.viewer.setZoom) { window.viewer.setZoom(1.7); }
         // Tell the sheet to swap the portrait for the model once the
         // viewer canvas exists.
         var tries = 0;
