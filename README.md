@@ -79,10 +79,15 @@ reputation, guilds, arena teams and ladders, items and search.
 3. Make sure the web server can write to the `cache` folder. When
    updating an existing install, clear the `cache` folder once so old
    cached XML pages are rebuilt as HTML.
-4. Nothing else to install for the character sheet: it shows a paperdoll
-   portrait with the equipped items around it, using images already in
-   this repository. The old Flash 3D model viewer is no longer used
-   (`3DViewer_info.txt` only describes that removed viewer).
+4. Nothing else to install for the character sheet. It renders the
+   character in 3D (race, gender, appearance and equipped items, hide
+   helm/cloak respected) with the Wowhead model viewer: model assets
+   are fetched through `model-proxy.php` and cached under
+   `cache/modelviewer/`, so the web server needs internet access for
+   the first view of each model. If the model cannot load, the sheet
+   falls back to the paperdoll portrait. The old Flash 3D model viewer
+   is no longer used (`3DViewer_info.txt` only describes that removed
+   viewer).
 
 ## Exact character sheet values (optional module)
 
@@ -99,7 +104,7 @@ character. The site keeps working without the module.
 ## Notes
 
 - Characters below the configured minimum level (`minlevel`, default
-  10) are not shown in the armory.
+  1) are not shown in the armory.
 - The old `README` file describes the original MaNGOS/TrinityCore-era
   install (PHP 5.3, a `patch` folder and `armory.sql`); those files no
   longer exist in this repository, so follow the steps above instead.
