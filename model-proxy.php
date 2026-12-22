@@ -60,10 +60,34 @@ if ($data === false || $status !== 200) {
         exit;
     }
     if ($status === 404 && preg_match('#^live/meta/(item|armor)/#', $path)) {
-        // Some WotLK display IDs do not exist in the live CDN.
-        // Answer with empty item metadata so the viewer skips that
-        // item instead of failing the whole model. Not cached, so
-        // the item appears if the CDN ever gains it.
+        // Many weapon display IDs (about half of the staves in
+        // model-items.json) have no metadata in the live CDN, so
+        // the weapon silently vanished from the model, but the
+        // same display ID exists under the wrath prefix in the
+        // identical format, and its model/texture files are in
+        // the live tree. Fall back to the wrath metadata and
+        // cache it under the live path.
+        $wrathUrl = 'https://wow.zamimg.com/modelviewer/wrath/'
+            . substr($path, strlen('live/'));
+        $wrathData = @file_get_contents($wrathUrl, false, $ctx);
+        $wrathStatus = 0;
+        if (isset($http_response_header[0]) && preg_match('#\s(\d{3})\s#', $http_response_header[0], $m)) {
+            $wrathStatus = (int) $m[1];
+        }
+        if ($wrathData !== false && $wrathStatus === 200) {
+            if (!is_dir($cacheDir)) {
+                @mkdir($cacheDir, 0777, true);
+            }
+            @file_put_contents($cacheFile, $wrathData, LOCK_EX);
+            header('Content-Type: application/json');
+            header('Cache-Control: public, max-age=86400');
+            echo $wrathData;
+            exit;
+        }
+        // No metadata anywhere: answer with empty item metadata
+        // so the viewer skips that item instead of failing the
+        // whole model. Not cached, so the item appears if the
+        // CDN ever gains it.
         header('Content-Type: application/json');
         echo '{"Model":0,"Textures":{},"Textures2":null,"TextureFiles":null,'
             . '"ModelFiles":{},"ComponentModels":{},'

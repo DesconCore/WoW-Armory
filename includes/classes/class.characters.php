@@ -1560,6 +1560,14 @@ Class Characters {
                 if($slot == 14 && $hideCloak) {
                     continue;
                 }
+                // Only visible slots go on the model. The ranged
+                // slot is kept for hunters only: a wand/relic there
+                // maps onto the same viewer hand slot as the main
+                // weapon and would replace it (staff vanished).
+                if(!in_array($slot, array(0, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15, 16, 18))
+                    && !($slot == 17 && (int) $this->class == 3)) {
+                    continue;
+                }
                 $entry = isset($this->equipmentCache[$slot * 2]) ? (int) $this->equipmentCache[$slot * 2] : 0;
                 if($entry > 0) {
                     $entries[] = $entry;
