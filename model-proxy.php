@@ -24,6 +24,9 @@ $types = array(
     'skin' => 'application/octet-stream',
     'anim' => 'application/octet-stream',
     'bone' => 'application/octet-stream',
+    'skel' => 'application/octet-stream',
+    'tex'  => 'application/octet-stream',
+    'blp'  => 'application/octet-stream',
 );
 if (!isset($types[$ext])) {
     http_response_code(400);
@@ -56,7 +59,21 @@ if ($data === false || $status !== 200) {
         readfile($cacheFile);
         exit;
     }
-    http_response_code(502);
+    if ($status === 404 && preg_match('#^live/meta/(item|armor)/#', $path)) {
+        // Some WotLK display IDs do not exist in the live CDN.
+        // Answer with empty item metadata so the viewer skips that
+        // item instead of failing the whole model. Not cached, so
+        // the item appears if the CDN ever gains it.
+        header('Content-Type: application/json');
+        echo '{"Model":0,"Textures":{},"Textures2":null,"TextureFiles":null,'
+            . '"ModelFiles":{},"ComponentModels":{},'
+            . '"Item":{"Flags":0,"InventoryType":0,"ItemClass":0,"ItemSubClass":0,'
+            . '"HideGeosetMale":null,"HideGeosetFemale":null,'
+            . '"GeosetGroup":[0,0,0,0,0,0],"AttachGeosetGroup":[0,0,0,0,0,0],'
+            . '"GeosetGroupOverride":0,"ItemVisual":0,"ParticleColor":null}}';
+        exit;
+    }
+    http_response_code($status === 404 ? 404 : 502);
     exit;
 }
 if (!is_dir($cacheDir)) {
