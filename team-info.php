@@ -47,16 +47,8 @@ elseif(isset($_GET['tid'])) {
 }
 $isTeam = $arenateams->IsTeam();
 if(!$isTeam) {
-    // Load XSLT template
-    $xml->LoadXSLT('error/error.xsl');
-    $xml->XMLWriter()->startElement('page');
-    $xml->XMLWriter()->writeAttribute('globalSearch', 1);
-    $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-    $xml->XMLWriter()->startElement('errorhtml');
-    $xml->XMLWriter()->endElement();  //errorhtml
-    $xml->XMLWriter()->endElement(); //page
-    echo $xml->StopXML();
-    exit;
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
 }
 if($isTeam && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
     $cache_id = $utils->GenerateCacheId('team-info', $arenateams->teamname, Armory::$currentRealmInfo['name']);
@@ -75,16 +67,8 @@ $xml->XMLWriter()->writeAttribute('requestUrl', 'team-info.xml');
 $arenateams->InitTeam();
 $team_info = $arenateams->GetArenaTeamInfo();
 if(!is_array($team_info)) {
-    // Load XSLT template
-    $xml->LoadXSLT('error/error.xsl');
-    $xml->XMLWriter()->startElement('page');
-    $xml->XMLWriter()->writeAttribute('globalSearch', 1);
-    $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-    $xml->XMLWriter()->startElement('errorhtml');
-    $xml->XMLWriter()->endElement();  //errorhtml
-    $xml->XMLWriter()->endElement(); //page
-    echo $xml->StopXML();
-    exit;
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
 }
 $xml->XMLWriter()->startElement('teamInfo');
 $xml->XMLWriter()->startElement('arenaTeam');

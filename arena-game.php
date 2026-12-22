@@ -36,16 +36,8 @@ if(isset($_GET['gid'])) {
 }
 $game_data = $arenateams->GetGameInfo();
 if($arenateams->GetGameID() === false || !is_array($game_data)) {
-    // Load XSLT template
-    $xml->LoadXSLT('error/error.xsl');
-    $xml->XMLWriter()->startElement('page');
-    $xml->XMLWriter()->writeAttribute('globalSearch', 1);
-    $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-    $xml->XMLWriter()->startElement('errorhtml');
-    $xml->XMLWriter()->endElement();  //errorhtml
-    $xml->XMLWriter()->endElement(); //page
-    echo $xml->StopXML();
-    exit;
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
 }
 if($arenateams->GetGameID() > 0 && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
     $cache_id = $utils->GenerateCacheId('arena-game', $arenateams->GetGameID(), Armory::$currentRealmInfo['name']);

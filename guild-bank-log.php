@@ -32,32 +32,16 @@ if(!@include('includes/armory_loader.php')) {
 header('Content-type: text/xml');
 $isGuild = $guilds->InitGuild($_GET['gn'], Armory::$currentRealmInfo['type']);
 if(!$isGuild) {
-    // Load XSLT template
-    $xml->LoadXSLT('error/error.xsl');
-    $xml->XMLWriter()->startElement('page');
-    $xml->XMLWriter()->writeAttribute('globalSearch', 1);
-    $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-    $xml->XMLWriter()->startElement('errorhtml');
-    $xml->XMLWriter()->endElement();  //errorhtml
-    $xml->XMLWriter()->endElement(); //page
-    echo $xml->StopXML();
-    exit;
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
 }
 if(!isset($_SESSION['accountId'])) {
     header('Location: login.xml?ref=' . urlencode(sprintf('guild-bank-log.xml?r=%s&gn=%s', Armory::$currentRealmInfo['name'], $guilds->GetGuildName())));
     exit;
 }
 elseif(!$utils->IsAllowedToGuildBank($guilds->GetGuildID(), Armory::$currentRealmInfo['id'])) {
-    // Load XSLT template
-    $xml->LoadXSLT('error/error.xsl');
-    $xml->XMLWriter()->startElement('page');
-    $xml->XMLWriter()->writeAttribute('globalSearch', 1);
-    $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-    $xml->XMLWriter()->startElement('errorhtml');
-    $xml->XMLWriter()->endElement();  //errorhtml
-    $xml->XMLWriter()->endElement(); //page
-    echo $xml->StopXML();
-    exit;
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
 }
 
 // Get page cache

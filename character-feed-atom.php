@@ -58,16 +58,8 @@ if($_GET['r'] === false || !$characters->GetRealmName()) {
 header('Content-type: text/xml');
 $character_feed = $characters->GetCharacterFeed(true);
 if($character_feed === false) {
-    $xml->StartXML();
-    $xml->LoadXSLT('error/error.xsl');
-    $xml->XMLWriter()->startElement('page');
-    $xml->XMLWriter()->writeAttribute('globalSearch', 1);
-    $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-    $xml->XMLWriter()->startElement('errorhtml');
-    $xml->XMLWriter()->endElement();  //errorhtml
-    $xml->XMLWriter()->endElement(); //page
-    echo $xml->StopXML();
-    exit;
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
 }
 $cache_name = 'character-feed-atom';
 // Get page cache

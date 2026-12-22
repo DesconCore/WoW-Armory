@@ -35,15 +35,8 @@ $advancedItemsSearch = false;
 $findGearUpgrade     = false;
 if(isset($_GET['searchQuery'])) {
     if(mb_strlen(urldecode($_GET['searchQuery']), 'UTF-8') < 2) {
-        $xml->LoadXSLT('error/error.xsl');
-        $xml->XMLWriter()->startElement('page');
-        $xml->XMLWriter()->writeAttribute('globalSearch', 1);
-        $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-        $xml->XMLWriter()->startElement('errorhtml');
-        $xml->XMLWriter()->endElement();  //errorhtml
-        $xml->XMLWriter()->endElement(); //page
-        echo $xml->StopXML();
-        exit;
+        include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+        ArmoryHtmlShowErrorPage();
     }
     elseif(mb_strlen(urldecode($_GET['searchQuery']), 'UTF-8') < 4) {
         // Search items with mb_strlen() > 4 only (offlike).
@@ -89,15 +82,8 @@ if(isset($_GET['rrt']) && $_GET['rrt'] == 'hm') {
     $search->heirloom = true;
 }
 if(!isset($_GET['searchQuery']) && !isset($_GET['source']) && !isset($_GET['pi']) && !isset($_GET['rrt'])) {
-    $xml->LoadXSLT('error/error.xsl');
-    $xml->XMLWriter()->startElement('page');
-    $xml->XMLWriter()->writeAttribute('globalSearch', 1);
-    $xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-    $xml->XMLWriter()->startElement('errorhtml');
-    $xml->XMLWriter()->endElement();  //errorhtml
-    $xml->XMLWriter()->endElement(); //page
-    echo $xml->StopXML();
-    exit;
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
 }
 // Load XSLT template
 $xml->LoadXSLT('search/search.xsl');

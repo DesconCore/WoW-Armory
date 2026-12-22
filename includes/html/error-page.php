@@ -9,8 +9,8 @@
  * from _content/<lang>/strings.xml, but without building XML or
  * running an XSLT transform (so it also works without php_xsl).
  *
- * Other pages still use error/error.xsl for now; they can switch
- * to this renderer one by one.
+ * All error pages use this renderer now; _layout/error/error.xsl
+ * is no longer referenced by any page.
  */
 
 if(!defined('__ARMORY__')) {
@@ -119,4 +119,16 @@ function ArmoryHtmlErrorPage($type, $lang) {
         . '</body>' . "\n"
         . '</html>' . "\n";
     return $html;
+}
+
+/**
+ * Send the error page as HTML and stop, replacing the old
+ * XML + error/error.xsl blocks. Status code is left as-is
+ * (the old blocks also answered 200); only the content type
+ * changes from text/xml to text/html.
+ */
+function ArmoryHtmlShowErrorPage($type = 'error') {
+    header('Content-Type: text/html; charset=UTF-8');
+    echo ArmoryHtmlErrorPage($type, Armory::GetLocale());
+    exit;
 }
