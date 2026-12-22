@@ -1552,7 +1552,13 @@ Class Characters {
             $hideHelm  = ((int) $this->playerFlags & PLAYER_FLAGS_HIDE_HELM) != 0;
             $hideCloak = ((int) $this->playerFlags & PLAYER_FLAGS_HIDE_CLOAK) != 0;
             // equipmentCache holds entry/enchant pairs per equip slot.
-            $entries = array();
+            // Keep the equip slot with each entry: the viewer keys
+            // items by InventoryType, so a main-hand and an off-hand
+            // weapon that share a type (both 21, say) would overwrite
+            // each other in its item map and one hand would render
+            // empty. Normalizing by equip slot below (main hand 21,
+            // off hand 22) keeps both weapons.
+            $slotEntries = array();
             for($slot = 0; $slot < 19; $slot++) {
                 if($slot == 0 && $hideHelm) {
                     continue;
@@ -1570,13 +1576,13 @@ Class Characters {
                 }
                 $entry = isset($this->equipmentCache[$slot * 2]) ? (int) $this->equipmentCache[$slot * 2] : 0;
                 if($entry > 0) {
-                    $entries[] = $entry;
+                    $slotEntries[$slot] = $entry;
                 }
             }
-            if($entries) {
+            if($slotEntries) {
                 $rows = Armory::$wDB->select(
                     "SELECT `entry`, `displayid`, `InventoryType` FROM `item_template` WHERE `entry` IN (%s)",
-                    implode(',', $entries)
+                    implode(',', array_unique(array_values($slotEntries)))
                 );
                 if(is_array($rows)) {
                     // The modern viewer expects retail ItemDisplayInfo IDs
@@ -1597,22 +1603,42 @@ Class Characters {
                             $modelItems = array();
                         }
                     }
+                    $rowsByEntry = array();
                     foreach($rows as $row) {
-                        $entry = (int) $row['entry'];
+                        $rowsByEntry[(int) $row['entry']] = $row;
+                    }
+                    foreach($slotEntries as $slot => $entry) {
                         if(isset($modelItems[$entry])) {
-                            $items[] = array(
-                                (int) $modelItems[$entry][0],
-                                (int) $modelItems[$entry][1]
-                            );
+                            $invType = (int) $modelItems[$entry][0];
+                            $display = (int) $modelItems[$entry][1];
+                        } elseif(isset($rowsByEntry[$entry])) {
+                            // Unmapped (custom or removed-in-retail)
+                            // item: fall back to the old display ID,
+                            // skipping non-visual types. One-hand
+                            // weapons (13) and shields (14) are
+                            // visual and must be included: without
+                            // them an unmapped weapon never reached
+                            // the viewer at all.
+                            $invType = (int) $rowsByEntry[$entry]['InventoryType'];
+                            $display = (int) $rowsByEntry[$entry]['displayid'];
+                            if($display <= 0 || !in_array($invType, array(1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 25, 26))) {
+                                continue;
+                            }
+                        } else {
                             continue;
                         }
-                        // Unmapped (custom) item: fall back to the old
-                        // display ID, skipping non-visual types.
-                        $invType = (int) $row['InventoryType'];
-                        $display = (int) $row['displayid'];
-                        if($display > 0 && in_array($invType, array(1, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 20, 21, 22, 23, 25, 26))) {
-                            $items[] = array($invType, $display);
+                        // Normalize hand weapons by equip slot so
+                        // (shields keep type 14: the viewer attaches
+                        // them to a different bone than off-hand
+                        // weapons).
+                        // main hand and off hand never collide in
+                        // the viewer's InventoryType-keyed item map.
+                        if($slot == 15 && in_array($invType, array(13, 17, 21, 25, 26))) {
+                            $invType = 21;
+                        } elseif($slot == 16 && in_array($invType, array(13, 17, 21, 22, 23))) {
+                            $invType = 22;
                         }
+                        $items[] = array($invType, $display);
                     }
                 }
             }

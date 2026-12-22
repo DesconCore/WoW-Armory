@@ -27,13 +27,16 @@ $types = array(
     'skel' => 'application/octet-stream',
     'tex'  => 'application/octet-stream',
     'blp'  => 'application/octet-stream',
+    'phys' => 'application/octet-stream',
 );
 if (!isset($types[$ext])) {
     http_response_code(400);
     exit;
 }
 $cacheDir = __DIR__ . '/cache/modelviewer';
-$cacheFile = $cacheDir . '/' . md5($path) . '.' . $ext;
+// Versioned cache key: bump when proxy behavior changes so
+// stale entries from older versions are never served again.
+$cacheFile = $cacheDir . '/' . md5('v3:' . $path) . '.' . $ext;
 $ttl = 7 * 24 * 3600;
 if (is_file($cacheFile) && (time() - filemtime($cacheFile)) < $ttl) {
     header('Content-Type: ' . $types[$ext]);
@@ -59,7 +62,7 @@ if ($data === false || $status !== 200) {
         readfile($cacheFile);
         exit;
     }
-    if ($status === 404 && preg_match('#^live/meta/(item|armor)/#', $path)) {
+    if (preg_match('#^live/meta/(item|armor)/#', $path)) {
         // Many weapon display IDs (about half of the staves in
         // model-items.json) have no metadata in the live CDN, so
         // the weapon silently vanished from the model, but the
@@ -89,6 +92,10 @@ if ($data === false || $status !== 200) {
         // whole model. Not cached, so the item appears if the
         // CDN ever gains it.
         header('Content-Type: application/json');
+        // Never let the browser cache the empty placeholder:
+        // a cached copy would keep the item invisible even
+        // after the proxy learned to fetch its metadata.
+        header('Cache-Control: no-store');
         echo '{"Model":0,"Textures":{},"Textures2":null,"TextureFiles":null,'
             . '"ModelFiles":{},"ComponentModels":{},'
             . '"Item":{"Flags":0,"InventoryType":0,"ItemClass":0,"ItemSubClass":0,'

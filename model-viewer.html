@@ -8,7 +8,7 @@
   #model { width:321px; height:444px; }
 </style>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="model-proxy.php?path=live/viewer/viewer.min.js"></script>
+<script src="model-proxy.php?v=3&path=live/viewer/viewer.min.js"></script>
 </head>
 <body>
 <div id="model"></div>
@@ -216,12 +216,12 @@ $(window).on('load', function () {
   try {
     c = JSON.parse(decodeURIComponent(window.location.hash.substring(1)));
   } catch (e) { return; }
-  $.getJSON('model-proxy.php?path=live/meta/charactercustomization/' + c.chrModel + '.json')
+  $.getJSON('model-proxy.php?v=3&path=live/meta/charactercustomization/' + c.chrModel + '.json')
     .done(function (data) {
       try {
         window.viewer = new ZamModelViewer({
           type: ZamModelViewer.WOW,
-          contentPath: 'model-proxy.php?path=live/',
+          contentPath: 'model-proxy.php?v=3&path=live/',
           container: $('#model'),
           hd: true,
           aspect: 321 / 444,
