@@ -283,9 +283,7 @@
             <textarea rows="5" id="customfeed_url"></textarea>
             <div id="rss_link_copy_container"><a id="rss_link_copy" href="javascript:;"><span><xsl:value-of select="$loc/strs/custom-rss/str[@id='copy_to']"/></span></a></div>
             <div id="copy_ok"><xsl:value-of select="$loc/strs/custom-rss/str[@id='copied']"/></div>
-			<script type="text/javascript" src="shared/global/third-party/zeroclipboard/zeroclipboard.js"></script>
             <script language="JavaScript">
-                ZeroClipboard.setMoviePath( 'shared/global/third-party/zeroclipboard/zeroclipboard.swf' );
 				$(document).ready(function(){clipboard_init("rss_link_copy","customfeed_url")});
                 function zClipboard_complete(client, text) {
                    // alert("Copied text to clipboard: " + text );

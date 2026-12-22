@@ -470,37 +470,9 @@
 			</div>
 		</div>
 		<div class="module-block-right">
-			<xsl:if test="$region != 'CN' and $region != 'TW' and $lang != 'zh_cn' and $lang != 'zh_tw'">
-				<div style="margin: 0 0 10px 0">
-					<xsl:call-template name="flash">
-
-						<xsl:with-param name="id" select="'mobile_armory_banner'"/>
-						<xsl:with-param name="src" select="concat('images/',$lang,'/flash/mobile_armory_banner.swf')"/>
-						<xsl:with-param name="wmode" select="'transparent'"/>
-						<xsl:with-param name="width" select="'300'"/>
-						<xsl:with-param name="height" select="'175'"/>
-						<xsl:with-param name="border" select="'1'"/>
-						<xsl:with-param name="quality" select="'best'"/>
-						<xsl:with-param name="flashvars" select="concat('linkUrl=', 'iphone.xml')"/>
-					</xsl:call-template>
-
-				</div>
-			</xsl:if>
 			<div class="rinfo">
 				<div class="module">
 					<h1><xsl:value-of select="$loc/strs/common/str[@id='related-info.header.related-links']"/></h1>
-					<div id="noflash-message" class="related-links">
-						<div class="module-lite">
-							<div class="rlbox1">
-								<p>
-
-									<b class="noflash"><xsl:value-of select="$loc/strs/common/str[@id='related-info.header.noflash']"/></b><br/>
-									<a href="http://www.adobe.com/shockwave/download/download.cgi?P1_Prod_Version=ShockwaveFlash" target="_blank" class="noflash"><img src="images/{$lang}/getflash.gif" class="p" align="right"/></a>
-									<xsl:value-of select="$loc/strs/common/str[@id='related-info.noflash']"/>
-								</p>
-							</div>
-						</div>
-					</div>
 					<div class="related-links">
 						<div class="module-lite">
 

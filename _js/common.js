@@ -333,16 +333,23 @@ if(location.href.indexOf("?") > 0)
 	catch(err){}
 }
 
-//uses ZeroClipboard in Shared/Third Party to copy data to the clipboard (Assumes source is a form field)
+//copy a form field to the clipboard without Flash (navigator.clipboard, with a select-and-copy fallback)
 function clipboard_init(target,source) {
-	var clip = null;
-	clip = new ZeroClipboard.Client();
-	clip.setHandCursor( true );
-	
-	clip.addEventListener('mouseOver', function(){ clip.setText($("#"+source).val());} );
-	clip.addEventListener('complete', zClipboard_complete);
-	
-	clip.glue(target,target+"_container");
+	var el = document.getElementById(target);
+	if (!el) return;
+	el.style.cursor = "pointer";
+	el.onclick = function() {
+		var field = document.getElementById(source);
+		if (!field) return;
+		var done = function() { if (typeof zClipboard_complete === "function") zClipboard_complete(null, field.value); };
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(field.value).then(done, function() { field.select(); document.execCommand("copy"); done(); });
+		} else {
+			field.select();
+			document.execCommand("copy");
+			done();
+		}
+	};
 }
 
 
