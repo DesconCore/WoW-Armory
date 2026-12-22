@@ -27,16 +27,11 @@ define('MAINTENANCE_PAGE', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-// Load XSLT template
-$xml->LoadXSLT('error/error.xsl');
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->startElement('errorhtml');
-$xml->XMLWriter()->writeAttribute('type', 'maintenance');
-$xml->XMLWriter()->endElement();  //errorhtml
-$xml->XMLWriter()->endElement(); //page
-echo $xml->StopXML();
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/error-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
+header('Content-Type: text/html; charset=UTF-8');
+echo ArmoryHtmlErrorPage('maintenance', Armory::GetLocale());
 exit;
 ?>
