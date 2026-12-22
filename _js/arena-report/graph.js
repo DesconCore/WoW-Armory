@@ -36,8 +36,7 @@ function initializeArenaReportGraph(noSearchResultsTxt, seasonStart, seasonEnd, 
 		textRatingNew:			 $("#textRatingNew"),
 		textStartDate:			 $("#textStartDate"),
 		textGamesPlayed:		 $("#textGamesPlayed"),
-		textEndDate:			 $("#textEndDate"),
-		arenaFlash:				 $("#arenaFlash")
+		textEndDate:			 $("#textEndDate")
 	};
 	
 	fil = {
@@ -121,7 +120,6 @@ function initializeArenaReportGraph(noSearchResultsTxt, seasonStart, seasonEnd, 
 	
 	
 	
-	//fixFlashFocus();
 
 }
 
@@ -273,13 +271,6 @@ function filterRatingChange(rows, logicType, ratingChange){
 /*************************************
  END FILTERS
 *************************************/
-function fixFlashFocus(){
-	if(!$.browser.msie){
-		$("#graphContainer").focus(); //set element to focus to fix safari/chrome bug
-	}
-}
-
-
 function PrintResults(opponent,ratingnew,ratingchange,date) {
 	
 	$(g.details)[0].style.display = "block";
@@ -343,14 +334,12 @@ function LimitData(dateleft,dateright,gamesplayed,ratingchange,totalgames, ratin
 		$(g.ratingRight)[0].innerHTML = ratingrightchange;
 	}
 	
-	fixFlashFocus();
 }
 
 function FnHideGameDetails() {	
 	//$(g.details).attr("style","visibility: hidden; display: none");
 	//$(g.delta).attr("style","visibility: visible; display: block");	
 	
-	//fixFlashFocus();
 	
 	var detailElement = document.getElementById("containerDetails");
 	var deltaElement = document.getElementById("containerDelta");
@@ -367,39 +356,11 @@ function FnShowGameDetails() {
 	//$(g.details).attr("style","visibility: visible; display: block");
 	//$(g.delta).attr("style","visibility: hidden; display: none");
 	
-	//fixFlashFocus();
 }
 
 function OpenReportPage(id) {
 	window.location = "/arena-game.xml?b=" + linkBattlegroup + "&gid="+ id;
 }
-
-function FnHighlightInFlash(id) {
-	thisMovie("arenaflashFlash").fromJSHighlightMatch(id);
-	$(g.matchHighlight).show();
-}
-
-function FnClearHighlightInFlash() {	
-	thisMovie("arenaflashFlash").fromJSClearHighlightMatch();
-	$(g.matchHighlight).hide();
-}
-
-function FnViewRecentInFlash() {
-	thisMovie("arenaflashFlash").fromJSViewRecent();
-}
-
-function FnViewSeasonInFlash() {
-	thisMovie("arenaflashFlash").fromJSViewSeason();
-}
-
-//called from flash when problem loading the xml
-function errorLoadingFlash(){	
-	$("#matchHolder").hide();
-	$("#graphContainer").hide();
-	
-	$("#errorLoadingArenaData").attr("style","display: block");
-}
-
 
 function FnEmptyXML() {
 	//$("#graphContainer").hide();	

@@ -154,20 +154,6 @@ function createObject(type, data, width, height, params, doc, fallback) {
 	return obj;
 }
 
-function setFlash(target, data, width, height, params, fallbackMsg) { // avoids IE Eolas patent UI workarounds
-	// IE ignores objects created with DOM. Serialize & use innerHTML
-	var doc = Browser.ie ? new ActiveXObject('Microsoft.XMLDOM') : document;
-	var obj = createObject('application/x-shockwave-flash', data, width, height, params, doc,
-			doc.createTextNode(fallbackMsg));
-	var targetNode = $(target);
-	if(Browser.ie)
-		targetNode.innerHTML = obj.xml;
-	else {
-		removeChildren(targetNode);
-		targetNode.appendChild(obj);
-	}
-}
-
 function selectLanguage(lang) {
 	window.location = HTTP.setURLParam('locale', lang);
 }

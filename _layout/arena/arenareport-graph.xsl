@@ -11,14 +11,6 @@
 <xsl:include href="../includes.xsl"/>
 <xsl:include href="header.xsl"/>
 
-<xsl:variable name="teamUrlFlash">
-	<xsl:call-template name="search-and-replace">
-        <xsl:with-param name="input" select="$teamUrl" />
-        <xsl:with-param name="search-string" select="'&amp;'" />
-        <xsl:with-param name="replace-string" select="'%26'" />
-	</xsl:call-template>
-</xsl:variable>
-
 <!-- layout call -->
 <xsl:template match="page/gameListingChart"><link rel="stylesheet" href="_css/arena-report.css" /><link rel="stylesheet" href="_css/datepicker.css" />
 	
@@ -131,7 +123,7 @@
 	<span id="serverOffset" style="display:none; width: 0; height: 0;"><xsl:value-of select="/page/gameListingChart/games/game/@realmOffset" /></span>
 
 
-	<!-- flash graph -->
+	<!-- graph -->
     <div id="graphContainer">
 		<div id="infoBubbleHolder">		
 		
@@ -360,8 +352,6 @@
 							<span class="timeFormat"><xsl:value-of select="@st" /></span>
 							<a class="staticTip goToMatchReport" onmouseover="setTipText('{$loc/strs/arena/str[@id='goToMatchReport']}')" 
 								href="arena-game.xml?gid={@id}&amp;r={/page/gameListingChart/arenaTeam/@realmName}"> </a>
-							<a class="staticTip findMatch" onmouseover="setTipText('{$loc/strs/arena/str[@id='findMatch']}')" 
-								href="javascript:void(0)" onclick="FnHighlightInFlash('{@id}')"></a>
 						</td>
 					</tr>
                 </xsl:for-each>

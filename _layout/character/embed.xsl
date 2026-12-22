@@ -42,13 +42,9 @@
             <script type="text/javascript" src="_js/functions.js"></script>
             <script type="text/javascript" src="shared/global/third-party/jquery/jquery.js"></script>
             <script type="text/javascript" src="_js/armory.js"></script>
-            <script type="text/javascript" src="_js/character/charactermodel.js"></script>
             <script type="text/javascript">
                 var urlp = HTTP.getURLParams()["skin"];
-                var init3dvars = {embedded:true}
-                if(urlp){ document.getElementById("wowCharacterEmbed").className = urlp; 
-                          init3dvars = {embedded:true,bg:"none",bgColor:"0xFFFFFF"}; 
-                        }
+                if(urlp){ document.getElementById("wowCharacterEmbed").className = urlp; }
             </script>
     
             <xsl:call-template name="character_model"/>

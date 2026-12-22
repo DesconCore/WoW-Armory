@@ -52,42 +52,6 @@ function setcookie(name,value,expire){
 	document.cookie = cookiestring;
 }
 
-//Gets all cookies based on type ie armory.cookie3dFoo and armory.cookie3dBar and returns them as an object ie modelCookies[foo] = bar 
-function getArmoryCookies(type) 
-{ 	var modelCookies = {}
-	var armory_cookies = document.cookie.toString().split(";") 
-	for(xi=0;xi<armory_cookies.length;xi++){ 
-			if(armory_cookies[xi].indexOf("armory.cookie"+type) > -1)
-			{ 	var tempck = armory_cookies[xi].split("=");  
-				modelCookies[tempck[0].split("cookie3d")[1].toLowerCase()] = tempck[1];				
-			} 
-	}
-	return modelCookies
-}
-
-if(!init3dvars) var init3dvars = null
-function demo3dCharacter(file,charName,attr)
-{ 	
-	var logolink = modelserver + "/models/images/logo/armory-logo-"+lang+".png" 
-	var params = { menu: "false", scale: "noScale", allowFullscreen: "true", allowScriptAccess: "always", bgcolor:"#E3C96A", wmode:"opaque" };
-	var attributes = { id:"ModelViewer3" };
-	var flashvars = { character: charName, modelUrl:encodeURIComponent(file)+"?"+Math.floor(Math.random()*99991), fileServer: modelserver+"/models/", 
-					  embedlink:encodeURIComponent(String(window.location)), strings:stringslink, logoImg:logolink,
-					  loadingtxt:loadingText, embedded:true
-					};
-	if(getcookie2){ var modelCookies = getArmoryCookies("3d"); 
-					for(xi in modelCookies) { flashvars[xi] = modelCookies[xi] } 
-				  }
-	if(init3dvars)	{ for (var i in init3dvars){ flashvars[i] = init3dvars[i]; } 
-						if(init3dvars.bgColor){ params.bgcolor = "#"+init3dvars.bgColor.slice(2) }
-					}
-	if(attr){ for (var i in attr){ flashvars[i] = attr[i]; } }
-	swfobject.embedSWF(modelserver+"/models/flash/ModelViewer3.swf", "ModelViewer3", "100%", "100%", "10.0.0", modelserver+"/models/flash/expressInstall.swf", flashvars, params, attributes);
-	$(document).ready(function () { if(!bindMouseActions) loadScript("/_js/character/charactermodel.js"); bindMouseActions() });	
-}
-	
-
-
 //flash detection
 var MM_contentVersion = 8;
 var plugin = (navigator.mimeTypes && navigator.mimeTypes["application/x-shockwave-flash"]) ? navigator.mimeTypes["application/x-shockwave-flash"].enabledPlugin : 0;
@@ -110,10 +74,6 @@ else if (navigator.userAgent && navigator.userAgent.indexOf("MSIE")>=0
     document.write('</SCR' + 'IPT\> \n');
 }
 
-
-function showNoflashMessage(){
-    document.getElementById("noflash-message").style.display="block";
-}
 
 var flashString;
 var tempObj;
@@ -144,40 +104,6 @@ function printFlash(id, src, wmode, menu, bgcolor, width, height, quality, base,
 	
 	document.getElementById(id).innerHTML = flashString;
 	document.getElementById(id).style.display = "block";
-}
-
-function thisMovie(movieName) {
-	if (navigator.appName.indexOf("Microsoft") != -1)
-		return window[movieName]
-	else
-		return document[movieName]
-}
-
-function popIconLarge(movieName,mcName) {
-    if(MM_FlashCanPlay){
-        try {
-            if(Browser.ie)
-                try {thisMovie(movieName).TGotoFrame(mcName,1);}catch(e){throw e;}
-            else if(!Browser.opera && thisMovie(movieName) && thisMovie(movieName).TGotoFrame) //exclude opera
-                    thisMovie(movieName).TGotoFrame(mcName,1);
-        }catch(e){
-            throw e;
-        }
-    }
-}
-
-function popIconSmall(movieName,mcName) {
-    if(MM_FlashCanPlay){
-        try {
-            if(Browser.ie)
-                try {thisMovie(movieName).TGotoFrame(mcName,2);}catch(e){throw e;}
-            else
-                if(!Browser.opera && thisMovie(movieName) && thisMovie(movieName).TGotoFrame) //exclude opera
-                    thisMovie(movieName).TGotoFrame(mcName,2);
-        }catch(e){
-            throw e;
-        }
-    }
 }
 
 var currentFaq = 1;
