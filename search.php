@@ -30,7 +30,6 @@ define('load_search_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
 $advancedItemsSearch = false;
 $findGearUpgrade     = false;
 if(isset($_GET['searchQuery'])) {
@@ -85,15 +84,11 @@ if(!isset($_GET['searchQuery']) && !isset($_GET['source']) && !isset($_GET['pi']
     include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
     ArmoryHtmlShowErrorPage();
 }
-// Load XSLT template
-$xml->LoadXSLT('search/search.xsl');
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/search-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
 $totalCount = 0;
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'search.xml');
-$xml->XMLWriter()->writeAttribute('requestQuery', ($search->GetSearchQuery()) ? $search->GetSearchQuery().'&amp;searchType='.(isset($_GET['searchType']) ? $_GET['searchType'] : '') : null);
-$xml->XMLWriter()->startElement('armorySearch');
 $selected = null;
 if($count_characters = $search->PerformCharactersSearch(true)) {
     $totalCount = $totalCount+$count_characters;
@@ -138,40 +133,31 @@ else {
 if(isset($_GET['selectedTab'])) {
     $selected = $_GET['selectedTab'];
 }
-$xml->XMLWriter()->startElement('tabs');
-$xml->XMLWriter()->writeAttribute('count', $totalCount);
-$xml->XMLWriter()->writeAttribute('selected', $selected);
-
-$xml->XMLWriter()->startElement('tab');
-$xml->XMLWriter()->writeAttribute('count', $count_characters);
-$xml->XMLWriter()->writeAttribute('label', 'armory.tabs.characters');
-$xml->XMLWriter()->writeAttribute('type', 'characters');
-$xml->XMLWriter()->endElement(); //tab
-$xml->XMLWriter()->startElement('tab');
-$xml->XMLWriter()->writeAttribute('count', $count_teams);
-$xml->XMLWriter()->writeAttribute('label', 'armory.tabs.arenateams');
-$xml->XMLWriter()->writeAttribute('type', 'arenateams');
-$xml->XMLWriter()->endElement(); //tab
-$xml->XMLWriter()->startElement('tab');
-$xml->XMLWriter()->writeAttribute('count', $count_items);
-$xml->XMLWriter()->writeAttribute('label', 'armory.tabs.items');
-$xml->XMLWriter()->writeAttribute('type', 'items');
-$xml->XMLWriter()->endElement(); //tab
-$xml->XMLWriter()->startElement('tab');
-$xml->XMLWriter()->writeAttribute('count', $count_guilds);
-$xml->XMLWriter()->writeAttribute('label', 'armory.tabs.guilds');
-$xml->XMLWriter()->writeAttribute('type', 'guilds');
-$xml->XMLWriter()->endElement();  //tab
-$xml->XMLWriter()->endElement(); //tabs
-
 $searchType = (isset($_GET['searchType'])) ? $_GET['searchType'] : 'characters';
-$xml->XMLWriter()->startElement('searchResults');
-$results_info = array('pageCount' => 1, 'pageCurrent' => 1, 'searchError' => null, 'searchMsg' => null, 'searchFilter' => null, 'searchText' => urlencode($search->GetSearchQuery()), 'searchString' => $search->GetSearchQuery(), 'searchType' => $searchType, 'url' => 'searchType='.$searchType.'&amp;searchQuery='.$search->GetSearchQuery(), 'version' => '1.0');
-foreach($results_info as $result_key => $result_value) {
-    $xml->XMLWriter()->writeAttribute($result_key, $result_value);
-}
+$searchData = array(
+    'totalCount' => $totalCount,
+    'selected' => $selected,
+    'tabs' => array(
+        array('count' => $count_characters,
+            'label' => 'armory.tabs.characters', 'type' => 'characters'),
+        array('count' => $count_teams,
+            'label' => 'armory.tabs.arenateams', 'type' => 'arenateams'),
+        array('count' => $count_items,
+            'label' => 'armory.tabs.items', 'type' => 'items'),
+        array('count' => $count_guilds,
+            'label' => 'armory.tabs.guilds', 'type' => 'guilds'),
+    ),
+    'searchType' => $searchType,
+    'searchText' => urlencode((string)$search->GetSearchQuery()),
+    'searchString' => $search->GetSearchQuery(),
+    'filters' => null,
+    'characters' => null,
+    'guilds' => null,
+    'arenaTeams' => null,
+    'items' => null,
+);
 if(isset($_GET['source'])) {
-    $xml->XMLWriter()->startElement('filters');
+    $searchData['filters'] = array();
     $maxCount = 30;
     $filtersCount = 0;
     foreach($_GET as $filter_get_key => $filter_get_value) {
@@ -179,62 +165,28 @@ if(isset($_GET['source'])) {
             break;
         }
         if(is_string($filter_get_key) && is_string($filter_get_value)) {
-            if(Utils::IsWriteRaw()) {
-                $xml->XMLWriter()->writeRaw('<filter name="' . $filter_get_key . '" value="' . $filter_get_value . '" />');
-            }
-            else {
-                $xml->XMLWriter()->startElement('filter');
-                $xml->XMLWriter()->writeAttribute('name', $filter_get_key);
-                $xml->XMLWriter()->writeAttribute('value', $filter_get_value);
-                $xml->XMLWriter()->endElement();
-            }
+            $searchData['filters'][] = array(
+                'name' => $filter_get_key, 'value' => $filter_get_value);
         }
         $filtersCount++;
     }
-    $xml->XMLWriter()->endElement();
 }
 if($count_characters > 0 && $selected == 'characters') {
     $characters_search = $search->PerformCharactersSearch();
     if(is_array($characters_search)) {
-        $xml->XMLWriter()->startElement('characters');
-        foreach($characters_search as $_results_characters) {
-            $xml->XMLWriter()->startElement('character');
-            foreach($_results_characters as $character_key => $character_value) {
-                $xml->XMLWriter()->writeAttribute($character_key, $character_value);
-            }
-            $xml->XMLWriter()->endElement(); //character
-        }
-        $xml->XMLWriter()->endElement(); //characters
+        $searchData['characters'] = $characters_search;
     }
 }
 if($count_guilds > 0 && $selected == 'guilds') {
     $guilds_search = $search->PerformGuildsSearch();
     if(is_array($guilds_search)) {
-        $xml->XMLWriter()->startElement('guilds');
-        foreach($guilds_search as $_results_guilds) {
-            $xml->XMLWriter()->startElement('guild');
-            foreach($_results_guilds as $guild_key => $guild_value) {
-                $xml->XMLWriter()->writeAttribute($guild_key, $guild_value);
-            }
-            $xml->XMLWriter()->endElement(); //guild
-        }
-        $xml->XMLWriter()->endElement(); //guilds
+        $searchData['guilds'] = $guilds_search;
     }
 }
 if($count_teams && $selected == 'arenateams') {
     $teams_search = $search->PerformArenaTeamsSearch();
     if(is_array($teams_search)) {
-        $xml->XMLWriter()->startElement('arenaTeams');
-        foreach($teams_search as $_results_teams) {
-            $xml->XMLWriter()->startElement('arenaTeam');
-            foreach($_results_teams as $team_key => $team_value) {
-                $xml->XMLWriter()->writeAttribute($team_key, $team_value);
-            }
-            $xml->XMLWriter()->startElement('emblem');
-            $xml->XMLWriter()->endElement();  //emblem
-            $xml->XMLWriter()->endElement(); //arenaTeam
-        }
-        $xml->XMLWriter()->endElement(); //arenaTeams
+        $searchData['arenaTeams'] = $teams_search;
     }
 }
 if($count_items > 0 && $selected == 'items') {
@@ -248,43 +200,8 @@ if($count_items > 0 && $selected == 'items') {
         $items_search = $search->PerformItemsSearch();
     }
     if(is_array($items_search)) {
-        $xml->XMLWriter()->startElement('items');
-        foreach($items_search as $item) {
-            $xml->XMLWriter()->startElement('item');
-            foreach($item['data'] as $itemdata_key => $itemdata_value) {
-                $xml->XMLWriter()->writeAttribute($itemdata_key, $itemdata_value);
-            }
-            foreach($item['filters'] as $filter) {
-                if(Utils::IsWriteRaw()) {
-                    $xml->XMLWriter()->writeRaw('<filter');
-                }
-                else {
-                    $xml->XMLWriter()->startElement('filter');
-                }
-                foreach($filter as $filter_key => $filter_value) {
-                    if(Utils::IsWriteRaw()) {
-                        $xml->XMLWriter()->writeRaw(' ' . $filter_key . '="' . $filter_value . '"');
-                    }
-                    else {
-                        $xml->XMLWriter()->writeAttribute($filter_key, $filter_value);
-                    }
-                }
-                if(Utils::IsWriteRaw()) {
-                    $xml->XMLWriter()->writeRaw(' />'); //filter
-                }
-                else {
-                    $xml->XMLWriter()->endElement(); //filter
-                }
-            }
-            $xml->XMLWriter()->endElement(); //item
-        }
-        $xml->XMLWriter()->endElement(); //items
+        $searchData['items'] = $items_search;
     }
 }
-$xml->XMLWriter()->endElement(); //searchResult
-$xml->XMLWriter()->endElement();  //armorySearch
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-exit;
+ArmoryHtmlShowSearchPage($searchData);
 ?>

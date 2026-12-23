@@ -28,7 +28,10 @@ define('load_characters_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/arena-team-game-chart-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
 if(!isset($_GET['ts'])) {
     $current_type = 2;
 }
@@ -50,58 +53,24 @@ if(!$isTeam || !$arenateams->teamname) {
 if($arenateams->teamname && $isTeam && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
     $cache_id = $utils->GenerateCacheId('arena-team-game-chart', $arenateams->teamname, Armory::$currentRealmInfo['name']);
     if($cache_data = $utils->GetCache($cache_id, 'arena')) {
+        header('Content-Type: text/html; charset=UTF-8');
         echo $cache_data;
         echo sprintf('<!-- Restored from cache; id: %s -->', $cache_id);
         exit;
     }
 }
-// Load XSLT template
-$xml->LoadXSLT('arena/arenareport-graph.xsl');
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'arena-team-game-chart.xml');
 $arenateams->InitTeam();
 $team_info = $arenateams->GetArenaTeamInfo();
-$xml->XMLWriter()->startElement('gameListingChart');
-$xml->XMLWriter()->startElement('arenaTeam');
-foreach($team_info['data'] as $team_key => $team_value) {
-    $xml->XMLWriter()->writeAttribute($team_key, $team_value);
+if(!is_array($team_info)) {
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
 }
-$xml->XMLWriter()->startElement('emblem');
-foreach($team_info['emblem'] as $emblem_key => $emblem_value) {
-    $xml->XMLWriter()->writeAttribute($emblem_key, $emblem_value);
-}
-$xml->XMLWriter()->endElement();  //emblem
-$xml->XMLWriter()->endElement(); //arenaTeam
-$games_chart = $arenateams->BuildGameChart();
-$xml->XMLWriter()->startElement('games');
-$xml->XMLWriter()->writeAttribute('historyAvailable', $arenateams->MatchHistoryAvailable() ? 'true' : 'false');
-if(is_array($games_chart)) {
-    foreach($games_chart as $games) {
-        $xml->XMLWriter()->startElement('game');
-        if(is_array($games)) {
-            foreach($games as $game_key => $game_value) {
-                $xml->XMLWriter()->writeAttribute($game_key, $game_value);
-            }
-        }
-        $xml->XMLWriter()->endElement(); //game
-    }
-}
-$xml->XMLWriter()->endElement();  //games
-$xml->XMLWriter()->endElement(); //gameListingChart
-$xml->XMLWriter()->startElement('season');
-$xml->XMLWriter()->writeAttribute('end', 'today');
-$xml->XMLWriter()->writeAttribute('id', 8);
-$xml->XMLWriter()->writeAttribute('start', 1265068800000);
-$xml->XMLWriter()->endElement();  //season
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
+$season = array('end' => 'today', 'id' => 8, 'start' => 1265068800000);
+$html_cache_data = ArmoryHtmlShowArenaTeamGameChartPage($team_info, $arenateams->BuildGameChart(), $arenateams->MatchHistoryAvailable(), $season);
 if(Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
     // Write cache to file
     $cache_data = $utils->GenerateCacheData($arenateams->teamname, $arenateams->arenateamid, 'arena-team-game-chart');
-    $cache_handler = $utils->WriteCache($cache_id, $cache_data, $xml_cache_data, 'arena');
+    $cache_handler = $utils->WriteCache($cache_id, $cache_data, $html_cache_data, 'arena');
 }
 exit;
 ?>

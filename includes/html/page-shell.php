@@ -767,9 +767,11 @@ function ArmoryHtmlFooter($lang) {
 /**
  * Full interior page: same shell includes.xsl produced around the
  * page content. $options: globalSearch, requestUrl, relatedSrc
- * (related-info file, default ri-armory.xml as the XSLT fallback)
- * and headContent (extra markup for <head>, the old XSLT
- * head-content template).
+ * (related-info file, default ri-armory.xml as the XSLT fallback),
+ * headContent (extra markup for <head>, the old XSLT head-content
+ * template) and title (full <title> text, for pages whose XSLT
+ * title carried a suffix, e.g. guild pages; default is the plain
+ * armory title).
  */
 function ArmoryHtmlInteriorPage($lang, $contentHtml, $options = array()) {
     $lang = ArmoryHtmlValidLang($lang);
@@ -779,6 +781,7 @@ function ArmoryHtmlInteriorPage($lang, $contentHtml, $options = array()) {
     $headContent = isset($options['headContent']) ? $options['headContent'] : '';
     $username = isset($_SESSION['username']) ? $_SESSION['username'] : '';
     $title = ArmoryHtmlStr($lang, 'common', 'the-wow-armory');
+    $pageTitle = isset($options['title']) ? $options['title'] : $title;
 
     $html = '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" '
         . '"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">' . "\n"
@@ -788,7 +791,7 @@ function ArmoryHtmlInteriorPage($lang, $contentHtml, $options = array()) {
         . '<link rel="search" type="application/opensearchdescription+xml" '
         . 'href="search-plugin.xml?descriptor=1" title="'
         . ArmoryHtmlEsc($title) . '" />' . "\n"
-        . '<title>' . ArmoryHtmlEsc($title) . '</title>' . "\n"
+        . '<title>' . ArmoryHtmlEsc($pageTitle) . '</title>' . "\n"
         . '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />' . "\n"
         . '<meta name="description" content="'
         . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'common', 'meta-description')) . '" />' . "\n"

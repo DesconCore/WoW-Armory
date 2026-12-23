@@ -28,9 +28,10 @@ define('load_characters_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-// Load XSLT template
-$xml->LoadXSLT('arena/ladder.xsl');
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/arena-ladder-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
 if(!isset($_GET['ts'])) {
     $current_type = 2;
 }
@@ -50,10 +51,6 @@ if($page > $maxPage) {
 $sortDir = (isset($_GET['sd'])) ? $_GET['sd'] : 'a';
 $sortField = (isset($_GET['sf'])) ? $_GET['sf'] : 'rating';
 
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'arena-ladder.xml');
 $ladder_result = array(
     'battleGroup'      => Armory::$armoryconfig['defaultBGName'],
     'filterField'      => null,
@@ -67,11 +64,6 @@ $ladder_result = array(
     'url'              => sprintf('b=%s&ts=%d', urlencode(Armory::$armoryconfig['defaultBGName']), $current_type),
     'xmlSchemaVersion' => '1.0'
 );
-$xml->XMLWriter()->startElement('arenaLadderPagedResult');
-foreach($ladder_result as $ladder_key => $ladder_value) {
-    $xml->XMLWriter()->writeAttribute($ladder_key, $ladder_value);
-}
-$xml->XMLWriter()->startElement('arenaTeams');
 $teams_count = $arenateams->CountArenaTeams($current_type);
 if($page == 1) {
     $limit_query = 0;
@@ -129,26 +121,7 @@ if(isset($_GET['sf'])) {
             break;
     }
 }
-$arenateams = $arenateams->BuildArenaLadderList($current_type, $limit_query, false, $sort, $type);
-if($arenateams) {
-    foreach($arenateams as $team) {
-        $xml->XMLWriter()->startElement('arenaTeam');
-        foreach($team['data'] as $team_key => $team_value) {
-            $xml->XMLWriter()->writeAttribute($team_key, $team_value);
-        }
-        $xml->XMLWriter()->startElement('emblem');
-        foreach($team['emblem'] as $emblem_key => $emblem_value) {
-            $xml->XMLWriter()->writeAttribute($emblem_key, $emblem_value);
-        }
-        $xml->XMLWriter()->endElement();   //emblem
-        $xml->XMLWriter()->endElement();  //arenaTeam
-    }
-}
-$xml->XMLWriter()->endElement();  //arenaTeams
-$xml->XMLWriter()->endElement(); //arenaLadderPagedResult
-
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
+$teams = $arenateams->BuildArenaLadderList($current_type, $limit_query, false, $sort, $type);
+ArmoryHtmlShowArenaLadderPage($ladder_result, $teams ? $teams : array());
 exit;
 ?>

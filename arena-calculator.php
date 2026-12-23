@@ -26,20 +26,9 @@ define('__ARMORY__', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-// Load XSLT template
-$xml->LoadXSLT('tools/arena-calculator.xsl');
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'arena-calculator.xml');
-
-$xml->XMLWriter()->startElement('selectTeamType');
-$xml->XMLWriter()->startElement('related-info');
-$xml->XMLWriter()->endElement();   //related-info
-$xml->XMLWriter()->endElement();  //selectTeamType
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-exit;
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/arena-calculator-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
+ArmoryHtmlShowArenaCalculatorPage();
 ?>

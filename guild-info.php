@@ -29,42 +29,28 @@ define('load_achievements_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
 $isGuild = $guilds->InitGuild($_GET['gn'], Armory::$currentRealmInfo['type']);
 if(!$isGuild) {
     include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
     ArmoryHtmlShowErrorPage();
 }
-// Get page cache
+// Get page cache. The cache id carries an -html suffix so a page
+// cached as XML by the old XSLT version is never served as HTML.
+$cache_id = null;
+$cache_data = null;
 if($guilds->GetGuildID() > 0 && $isGuild && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
-    $cache_id = $utils->GenerateCacheId('guild-info', $guilds->GetGuildName(), Armory::$currentRealmInfo['name']);
-    if($cache_data = $utils->GetCache($cache_id, 'guilds')) {
-        echo $cache_data;
+    $cache_id = $utils->GenerateCacheId('guild-info-html', $guilds->GetGuildName(), Armory::$currentRealmInfo['name']);
+    if($cached_html = $utils->GetCache($cache_id, 'guilds')) {
+        header('Content-Type: text/html; charset=UTF-8');
+        echo $cached_html;
         echo sprintf('<!-- Restored from cache; id: %s -->', $cache_id);
         exit;
     }
+    $cache_data = $utils->GenerateCacheData($guilds->GetGuildName(), $guilds->GetGuildID(), 'guild-info');
 }
-// Load XSLT template
-$xml->LoadXSLT('guild/roster.xsl');
-/** Header **/
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'guild-info.xml');
-$xml->XMLWriter()->startElement('tabInfo');
-$xml->XMLWriter()->writeAttribute('subTab', 'guildRoster');
-$xml->XMLWriter()->writeAttribute('tab', 'guild');
-$xml->XMLWriter()->writeAttribute('tabGroup', 'guild');
-$xml->XMLWriter()->writeAttribute('tabUrl', ($isGuild) ? sprintf('r=%s&gn=%s', urlencode(Armory::$currentRealmInfo['name']), urlencode($guilds->GetGuildName())) : null);
-$xml->XMLWriter()->endElement(); //tabInfo
-if(!$isGuild) {
-    $xml->XMLWriter()->startElement('characterInfo');
-    $xml->XMLWriter()->writeAttribute('errCode', 'noCharacter');
-    $xml->XMLWriter()->endElement(); // characterInfo
-    $xml->XMLWriter()->endElement(); //page
-    $xml_cache_data = $xml->StopXML();
-    echo $xml_cache_data;
-    exit;
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/guild-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
 }
 /** Basic info **/
 $guilds->BuildGuildInfo();
@@ -85,38 +71,6 @@ $guild_header = array(
     'realmUrl'     => urlencode(Armory::$currentRealmInfo['name']),
     'url'          => sprintf('r=%s&gn=%s', urlencode(Armory::$currentRealmInfo['name']), urlencode($guilds->GetGuildName()))
 );
-$xml->XMLWriter()->startElement('guildInfo');
-$xml->XMLWriter()->startElement('guildHeader');
-foreach($guild_header as $header_key => $header_value) {
-    $xml->XMLWriter()->writeAttribute($header_key, $header_value);
-}
-$xml->XMLWriter()->startElement('emblem');
-foreach($guild_emblem as $emblem_key => $emblem_value) {
-    $xml->XMLWriter()->writeAttribute($emblem_key, $emblem_value);
-}
-$xml->XMLWriter()->endElement();  //emblem
-$xml->XMLWriter()->endElement(); //guildHeader
-$xml->XMLWriter()->startElement('guild');
-$xml->XMLWriter()->startElement('members');
-$xml->XMLWriter()->writeAttribute('memberCount', $guilds->CountGuildMembers());
 $guild_members = $guilds->BuildGuildList();
-foreach($guild_members as $member) {
-    $xml->XMLWriter()->startElement('character');
-    foreach($member as $member_key => $member_value) {
-        $xml->XMLWriter()->writeAttribute($member_key, $member_value);
-    }
-    $xml->XMLWriter()->endElement(); //character
-}
-$xml->XMLWriter()->endElement();    //members
-$xml->XMLWriter()->endElement();   //guild
-$xml->XMLWriter()->endElement();  //guildInfo
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-if(Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
-    // Write cache to file
-    $cache_data = $utils->GenerateCacheData($guilds->GetGuildName(), $guilds->GetGuildID(), 'guild-info');
-    $cache_handler = $utils->WriteCache($cache_id, $cache_data, $xml_cache_data, 'guilds');
-}
-exit;
+ArmoryHtmlShowGuildRosterPage($guild_header, $guild_emblem, $guild_members, $cache_id, $cache_data);
 ?>
