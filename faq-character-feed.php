@@ -27,18 +27,9 @@ define('skip_utils_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-// Load XSLT template
-$xml->LoadXSLT('faq/faq-template.xsl');
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->startElement('faq');
-$xml->XMLWriter()->startElement('characterFeedFaq');
-$xml->XMLWriter()->endElement();   //characterFeedFaq
-$xml->XMLWriter()->endElement();  //faq
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-exit;
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/faq-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
+ArmoryHtmlShowFaqPage('ri-character-feed.xml');
 ?>
