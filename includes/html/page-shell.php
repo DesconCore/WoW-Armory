@@ -320,10 +320,14 @@ function ArmoryHtmlUserData() {
         if(!class_exists('Utils', false)) {
             include_once(__ARMORYDIRECTORY__ . '/includes/classes/class.utils.php');
         }
-        if(!class_exists('Achievements', false)) {
-            include_once(__ARMORYDIRECTORY__ . '/includes/classes/class.achievements.php');
-        }
         $utils = new Utils();
+    }
+    // GetAllCharacters() instantiates Achievements for every character
+    // of a logged-in account. Pages whose loader already created $utils
+    // (updates, PvP rewards) never loaded that class, so load it here
+    // regardless of how $utils arrived.
+    if(!class_exists('Achievements', false)) {
+        include_once(__ARMORYDIRECTORY__ . '/includes/classes/class.achievements.php');
     }
     $characters = $utils->GetAllCharacters();
     if(!is_array($characters)) {
