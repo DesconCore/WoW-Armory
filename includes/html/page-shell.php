@@ -767,13 +767,16 @@ function ArmoryHtmlFooter($lang) {
 /**
  * Full interior page: same shell includes.xsl produced around the
  * page content. $options: globalSearch, requestUrl, relatedSrc
- * (related-info file, default ri-armory.xml as the XSLT fallback).
+ * (related-info file, default ri-armory.xml as the XSLT fallback)
+ * and headContent (extra markup for <head>, the old XSLT
+ * head-content template).
  */
 function ArmoryHtmlInteriorPage($lang, $contentHtml, $options = array()) {
     $lang = ArmoryHtmlValidLang($lang);
     $globalSearch = isset($options['globalSearch']) ? $options['globalSearch'] : 1;
     $requestUrl = isset($options['requestUrl']) ? $options['requestUrl'] : '';
     $relatedSrc = isset($options['relatedSrc']) ? $options['relatedSrc'] : 'ri-armory.xml';
+    $headContent = isset($options['headContent']) ? $options['headContent'] : '';
     $username = isset($_SESSION['username']) ? $_SESSION['username'] : '';
     $title = ArmoryHtmlStr($lang, 'common', 'the-wow-armory');
 
@@ -806,6 +809,7 @@ function ArmoryHtmlInteriorPage($lang, $contentHtml, $options = array()) {
         . '<script type="text/javascript" src="shared/global/third-party/sarissa/sarissa.js"></script>' . "\n"
         . '<script type="text/javascript" src="_js/common.js"></script>' . "\n"
         . '<script type="text/javascript" src="_js/armory.js"></script>' . "\n"
+        . $headContent
         . '<script type="text/javascript">' . "\n"
         . 'if(Browser.iphone && Number(getcookie2("mobIntPageVisits")) < 3 && getcookie2("hasSeenMobInt") == ""){' . "\n"
         . 'setcookie("mobIntPageOrigin",window.location.href,"session");' . "\n"

@@ -26,40 +26,9 @@ define('__ARMORY__', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-// Load XSLT template
-$xml->LoadXSLT('arena/battlegroups.xsl');
-/** Header **/
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'battlegroups.xml');
-$xml->XMLWriter()->startElement('battlegroups');
-$xml->XMLWriter()->startElement('battlegroup');
-$current_BG = array(
-    'display'      => Armory::$armoryconfig['defaultBGName'],
-    'ladderUrl'    => sprintf('b=%s', urlencode(Armory::$armoryconfig['defaultBGName'])),
-    'name'         => strtolower(Armory::$armoryconfig['defaultBGName']),
-    'sortPosition' => 1
-);
-foreach($current_BG as $bg_key => $bg_value) {
-    $xml->XMLWriter()->writeAttribute($bg_key, $bg_value);
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/battlegroups-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
 }
-$xml->XMLWriter()->startElement('realms');
-if(is_array(Armory::$realmData)) {
-    foreach(Armory::$realmData as $realm) {
-        $xml->XMLWriter()->startElement('realm');
-        $xml->XMLWriter()->writeAttribute('name', $realm['name']);
-        $xml->XMLWriter()->writeAttribute('nameEn', $realm['name']);
-        $xml->XMLWriter()->writeAttribute('nameUrl', 'r='.urlencode($realm['name']));
-        $xml->XMLWriter()->endElement(); //realm
-    }
-}
-$xml->XMLWriter()->endElement();  //realms
-$xml->XMLWriter()->endElement(); //battlegroup
-$xml->XMLWriter()->endElement();  //battlegroups
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-exit;
+ArmoryHtmlShowBattlegroupsPage();
 ?>

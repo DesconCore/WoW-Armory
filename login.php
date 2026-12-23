@@ -26,7 +26,6 @@ define('__ARMORY__', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
 $loginError = '';
 $passwordError = '';
 $logout = '';
@@ -73,16 +72,9 @@ elseif(isset($_SESSION['accountId'])) {
         exit;
     }
 }
-$xml->LoadXSLT('login.xsl');
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'login.xml');
-$xml->XMLWriter()->writeAttribute('loginError', $loginError);
-$xml->XMLWriter()->writeAttribute('passwordError', $passwordError);
-$xml->XMLWriter()->writeAttribute('username', $utils->username);
-$xml->XMLWriter()->writeAttribute('logout', $logout);
-$xml->XMLWriter()->endElement(); //page
-echo $xml->StopXML();
-exit;
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/login-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
+ArmoryHtmlShowLoginPage($loginError, $passwordError, $utils->username, $logout);
 ?>
