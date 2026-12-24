@@ -1,0 +1,314 @@
+<?php
+
+/**
+ * HTML Auction House page (read-only).
+ *
+ * Lists the auctions currently running on the realm, straight from
+ * the characters database (auctionhouse + item_instance), with item
+ * names/quality/icons resolved from the world and armory databases
+ * the same way the search page resolves them. Viewing only: no
+ * bidding or buying from the website, so nothing here writes to
+ * any database.
+ *
+ * Query parameters:
+ *   q     item name search (substring, optional)
+ *   house all (default), alliance, horde or neutral
+ *         (auctionhouse.houseid 2 = Alliance, 6 = Horde,
+ *          7 = Neutral, the AzerothCore values)
+ *   r     realm name, handled by the loader like every other page
+ */
+
+if(!defined('__ARMORY__')) {
+    die('Direct access to this file not allowed!');
+}
+
+if(!@include_once(__ARMORYDIRECTORY__ . '/includes/html/page-shell.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
+
+/** Copper amount as "12g 34s 56c" (zero parts omitted, 0 = "0c"). */
+function ArmoryHtmlAuctionMoney($copper) {
+    $copper = max(0, (int)$copper);
+    $gold = intdiv($copper, 10000);
+    $silver = intdiv($copper % 10000, 100);
+    $parts = array();
+    if($gold > 0) {
+        $parts[] = number_format($gold) . 'g';
+    }
+    if($silver > 0 || $gold > 0) {
+        $parts[] = $silver . 's';
+    }
+    $parts[] = ($copper % 100) . 'c';
+    return implode(' ', $parts);
+}
+
+/** Remaining time as the in-game buckets plus an exact-ish value. */
+function ArmoryHtmlAuctionTimeLeft($expires, $now) {
+    $left = (int)$expires - (int)$now;
+    if($left <= 0) {
+        return 'Expired';
+    }
+    if($left < 1800) {
+        $bucket = 'Short';
+    }
+    elseif($left < 7200) {
+        $bucket = 'Medium';
+    }
+    elseif($left < 43200) {
+        $bucket = 'Long';
+    }
+    else {
+        $bucket = 'Very Long';
+    }
+    if($left >= 86400) {
+        $exact = intdiv($left, 86400) . 'd ' . intdiv($left % 86400, 3600) . 'h';
+    }
+    elseif($left >= 3600) {
+        $exact = intdiv($left, 3600) . 'h ' . intdiv($left % 3600, 60) . 'm';
+    }
+    else {
+        $exact = max(1, intdiv($left, 60)) . 'm';
+    }
+    return $bucket . ' (' . $exact . ')';
+}
+
+/** House filter name => auctionhouse.houseid (0 = all houses). */
+function ArmoryHtmlAuctionHouseId($house) {
+    $houses = array('alliance' => 2, 'horde' => 6, 'neutral' => 7);
+    return isset($houses[$house]) ? $houses[$house] : 0;
+}
+
+/**
+ * Running auctions matching the search, soonest to expire first.
+ * Returns array($rows, $total); each row carries the auction fields
+ * plus entry/count/seller and, when known, name/quality/icon.
+ */
+function ArmoryHtmlAuctionFetch($search, $house, $limit = 100) {
+    $now = time();
+    $houseId = ArmoryHtmlAuctionHouseId($house);
+
+    // Item name search resolves to item entries in the world DB
+    // first; characters and world are separate connections, so the
+    // auction query itself stays inside the characters DB.
+    $entries = null;
+    if($search !== '') {
+        $like = '%' . addcslashes($search, '\\%_') . '%';
+        $found = Armory::$wDB->select(
+            "SELECT `entry` FROM `item_template` WHERE `name` LIKE '%s' LIMIT 500",
+            $like);
+        $entries = array();
+        if(is_array($found)) {
+            foreach($found as $row) {
+                $entries[] = (int)$row['entry'];
+            }
+        }
+        if(!count($entries)) {
+            return array(array(), 0);
+        }
+    }
+
+    $where = 'a.`time` > %d';
+    $args = array($now);
+    if($houseId > 0) {
+        $where .= ' AND a.`houseid` = %d';
+        $args[] = $houseId;
+    }
+    if($entries !== null) {
+        $where .= ' AND i.`itemEntry` IN (%s)';
+        $args[] = $entries;
+    }
+    $from = 'FROM `auctionhouse` a'
+        . ' JOIN `item_instance` i ON i.`guid` = a.`itemguid`'
+        . ' LEFT JOIN `characters` c ON c.`guid` = a.`itemowner`'
+        . ' WHERE ' . $where;
+
+    $total = (int)call_user_func_array(
+        array(Armory::$cDB, 'selectCell'),
+        array_merge(array('SELECT COUNT(*) ' . $from), $args));
+
+    $rows = call_user_func_array(
+        array(Armory::$cDB, 'select'),
+        array_merge(array(
+            'SELECT a.`id`, a.`houseid`, a.`buyoutprice`, a.`time`,'
+            . ' a.`lastbid`, a.`startbid`, i.`itemEntry` AS `entry`,'
+            . ' i.`count`, c.`name` AS `seller` '
+            . $from . ' ORDER BY a.`time` ASC LIMIT ' . (int)$limit),
+            $args));
+    if(!is_array($rows)) {
+        return array(array(), $total);
+    }
+
+    // Item names/quality/display from the world DB, icons from the
+    // armory DB, exactly like class.search.php does it.
+    $shown = array();
+    foreach($rows as $row) {
+        $shown[(int)$row['entry']] = (int)$row['entry'];
+    }
+    $items = array();
+    $icons = array();
+    if(count($shown)) {
+        $templates = Armory::$wDB->select(
+            "SELECT `entry`, `name`, `Quality`, `displayid`"
+            . " FROM `item_template` WHERE `entry` IN (%s)",
+            array_values($shown));
+        $displayIds = array();
+        if(is_array($templates)) {
+            foreach($templates as $template) {
+                $items[(int)$template['entry']] = $template;
+                $displayIds[(int)$template['displayid']]
+                    = (int)$template['displayid'];
+            }
+        }
+        if(count($displayIds)) {
+            $iconRows = Armory::$aDB->select(
+                "SELECT `displayid`, `icon` FROM `ARMORYDBPREFIX_icons`"
+                . " WHERE `displayid` IN (%s)",
+                array_values($displayIds));
+            if(is_array($iconRows)) {
+                foreach($iconRows as $iconRow) {
+                    $icons[(int)$iconRow['displayid']] = $iconRow['icon'];
+                }
+            }
+        }
+    }
+    foreach($rows as $index => $row) {
+        $entry = (int)$row['entry'];
+        $template = isset($items[$entry]) ? $items[$entry] : null;
+        $rows[$index]['name'] = $template ? $template['name']
+            : 'Item #' . $entry;
+        $rows[$index]['quality'] = $template ? (int)$template['Quality'] : 1;
+        $displayId = $template ? (int)$template['displayid'] : 0;
+        $rows[$index]['icon'] = isset($icons[$displayId])
+            ? $icons[$displayId] : 'inv_misc_questionmark';
+    }
+    return array($rows, $total);
+}
+
+/** Auction House body: search form plus the auction table. */
+function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
+    $lang = ArmoryHtmlValidLang($lang);
+    $now = time();
+    $realm = isset(Armory::$currentRealmInfo['name'])
+        ? Armory::$currentRealmInfo['name'] : '';
+    $houseNames = array(2 => 'Alliance', 6 => 'Horde', 7 => 'Neutral');
+
+    $html = '<div id="dataElement">' . "\n"
+        . '<div class="parchment-top" id="top">' . "\n"
+        . '<div class="parchment-content">' . "\n"
+        . '<div class="list">' . "\n"
+        . '<div class="full-list notab">' . "\n"
+        . '<div class="info-pane">' . "\n"
+        . '<div class="profile-wrapper">' . "\n"
+        . '<div class="generic-wrapper">' . "\n"
+        . '<div class="generic-right">' . "\n"
+        . '<div class="genericHeader">' . "\n"
+        . '<div class="update-content">' . "\n"
+        . '<h1>Auction House</h1>' . "\n"
+        . '<b><em>Auctions currently running'
+        . ($realm !== '' ? ' on ' . ArmoryHtmlEsc($realm) : '')
+        . '. Viewing only &mdash; bidding and buying happen in game.'
+        . '</em></b>' . "\n"
+        . '<form method="get" action="auction-house.xml"'
+        . ' style="margin: 10px 0;">' . "\n"
+        . '<input type="text" name="q" value="'
+        . ArmoryHtmlEsc($search) . '" placeholder="Item name" />' . "\n"
+        . '<select name="house">' . "\n";
+    foreach(array('all' => 'All houses', 'alliance' => 'Alliance',
+                  'horde' => 'Horde', 'neutral' => 'Neutral')
+            as $value => $label) {
+        $html .= '<option value="' . $value . '"'
+            . ($house === $value ? ' selected="selected"' : '')
+            . '>' . $label . '</option>' . "\n";
+    }
+    $html .= '</select>' . "\n"
+        . '<input type="submit" value="Search" />' . "\n"
+        . '</form>' . "\n"
+        . '<p>' . number_format($total) . ' auction'
+        . ($total === 1 ? '' : 's') . ' found'
+        . ($total > count($rows)
+            ? ', showing the ' . count($rows) . ' ending soonest' : '')
+        . '.</p>' . "\n";
+
+    if(count($rows)) {
+        $html .= '<table style="width: 100%; border-collapse: collapse;">'
+            . "\n" . '<thead><tr>'
+            . '<th style="text-align: left;">Item</th>'
+            . '<th style="text-align: left;">Seller</th>'
+            . '<th style="text-align: left;">House</th>'
+            . '<th style="text-align: right;">Current Bid</th>'
+            . '<th style="text-align: right;">Buyout</th>'
+            . '<th style="text-align: left;">Time Left</th>'
+            . '</tr></thead>' . "\n" . '<tbody>' . "\n";
+        foreach($rows as $row) {
+            $bid = (int)$row['lastbid'] > 0
+                ? (int)$row['lastbid'] : (int)$row['startbid'];
+            $count = (int)$row['count'];
+            $html .= '<tr>'
+                . '<td><a href="item-info.xml?i=' . (int)$row['entry']
+                . '" class="rarity' . (int)$row['quality']
+                . ' staticTip itemToolTip" style="background: url(\''
+                . 'wow-icons/_images/21x21/'
+                . ArmoryHtmlEsc($row['icon'])
+                . '.png\') 0 0 no-repeat; padding: 2px 0 4px 25px;">'
+                . ArmoryHtmlEsc($row['name']) . '</a>'
+                . ($count > 1 ? ' x' . $count : '')
+                . '</td>'
+                . '<td>' . ArmoryHtmlEsc(
+                    isset($row['seller']) && $row['seller'] !== null
+                        ? $row['seller'] : '-') . '</td>'
+                . '<td>' . ArmoryHtmlEsc(isset($houseNames[(int)$row['houseid']])
+                    ? $houseNames[(int)$row['houseid']] : '-') . '</td>'
+                . '<td style="text-align: right;">'
+                . ArmoryHtmlAuctionMoney($bid)
+                . ((int)$row['lastbid'] > 0 ? '' : ' (starting)')
+                . '</td>'
+                . '<td style="text-align: right;">'
+                . ((int)$row['buyoutprice'] > 0
+                    ? ArmoryHtmlAuctionMoney($row['buyoutprice']) : '-')
+                . '</td>'
+                . '<td>' . ArmoryHtmlAuctionTimeLeft($row['time'], $now)
+                . '</td>'
+                . '</tr>' . "\n";
+        }
+        $html .= '</tbody></table>' . "\n";
+    }
+    else {
+        $html .= '<p>No auctions found.</p>' . "\n";
+    }
+
+    $html .= '</div>' . "\n"
+        . '</div>' . "\n"
+        . '</div>' . "\n"
+        . '</div>' . "\n"
+        . '</div>' . "\n"
+        . '</div>' . "\n"
+        . '</div>' . "\n"
+        . '</div>' . "\n"
+        . '</div>' . "\n"
+        . '</div>' . "\n";
+    return $html;
+}
+
+/** Full Auction House page as HTML. */
+function ArmoryHtmlAuctionHousePage($lang, $search, $house, $rows, $total) {
+    return ArmoryHtmlInteriorPage(
+        $lang,
+        ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total),
+        array('globalSearch' => 1, 'requestUrl' => 'auction-house.xml',
+              'relatedSrc' => 'ri-armory.xml',
+              'title' => 'Auction House'));
+}
+
+/** Send the Auction House page as HTML and stop. */
+function ArmoryHtmlShowAuctionHousePage() {
+    $search = isset($_GET['q']) ? trim((string)$_GET['q']) : '';
+    $house = isset($_GET['house']) ? strtolower((string)$_GET['house']) : 'all';
+    if(!in_array($house, array('all', 'alliance', 'horde', 'neutral'), true)) {
+        $house = 'all';
+    }
+    list($rows, $total) = ArmoryHtmlAuctionFetch($search, $house);
+    header('Content-Type: text/html; charset=UTF-8');
+    echo ArmoryHtmlAuctionHousePage(
+        Armory::GetLocale(), $search, $house, $rows, $total);
+    exit;
+}

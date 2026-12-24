@@ -160,6 +160,7 @@
 		</link>
 		<link key="armory.menu.info">
 			<link key="armory.menu.achievementFirsts" url="achievement-firsts.xml"/>
+			<link key="armory.menu.auctionHouse" url="auction-house.xml"/>
 		</link>
 		<link key="armory.menu.tools">
 			<link key="armory.tabs.talentcalc" url="talent-calc.xml">
