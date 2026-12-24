@@ -272,8 +272,8 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
         . '.ah-money { text-align: right; white-space: nowrap; }' . "\n"
         . '.ah-nowrap { white-space: nowrap; }' . "\n"
         . '.ah-3d-btn { margin-left: 6px; cursor: pointer; }' . "\n"
-        . '#ah-3d-panel { display: none; margin: 10px 0; text-align: center; }' . "\n"
-        . '#ah-3d-frame { width: 321px; height: 444px; border: 0; }' . "\n"
+        . '#ah-3d-panel { display: none; margin: 10px auto; text-align: center; width: 361px; padding: 10px 0 14px; background: url('images/ahouse/summary-bg.jpg') center center / cover no-repeat; border: 2px solid #8a6d3b; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }' . "\n"
+        . '#ah-3d-frame { width: 321px; height: 444px; border: 0; background: transparent; }' . "\n"
         . '</style>' . "\n"
         . '<form method="get" action="auction-house.xml"'
         . ' style="margin: 10px 0;">' . "\n"
