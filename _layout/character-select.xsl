@@ -111,7 +111,7 @@
                 <img class="staticTip" onmouseover="setTipText('{$factionTxt}');" src="images/icons/faction/icon-{@factionId}.gif" />
             </td>
             <td>
-                <a href="guild-info.xml?n={@guild}&amp;r={@realm}"><xsl:value-of select="@guild" /></a>
+                <a href="guild-info.xml?gn={@guild}&amp;r={@realm}"><xsl:value-of select="@guild" /></a>
             </td>
             <td style="text-align:left; padding-left:3px;">
                 <xsl:value-of select="@realm" />

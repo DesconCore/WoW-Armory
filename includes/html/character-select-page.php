@@ -75,7 +75,7 @@ function ArmoryHtmlCharacterSelectRow($lang, $character) {
         . ArmoryHtmlEsc(ArmoryHtmlJsStr($factionTxt))
         . ');" src="images/icons/faction/icon-' . ArmoryHtmlEsc($character['factionId']) . '.gif" />' . "\n"
         . '</td>' . "\n"
-        . '<td><a href="guild-info.xml?n=' . ArmoryHtmlEsc($guild)
+        . '<td><a href="guild-info.xml?gn=' . ArmoryHtmlEsc(urlencode($guild))
         . '&amp;r=' . ArmoryHtmlEsc($character['realm']) . '">'
         . ArmoryHtmlEsc($guild) . '</a></td>' . "\n"
         . '<td style="text-align:left; padding-left:3px;">'
