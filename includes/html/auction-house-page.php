@@ -298,9 +298,11 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
         . '  var panel = document.getElementById("ah-3d-panel");' . "\n"
         . '  document.getElementById("ah-3d-title").textContent ='
         . ' btn.getAttribute("data-name");' . "\n"
-        . '  document.getElementById("ah-3d-frame").src ='
-        . ' "model-viewer.html#"'
+        . '  var frame = document.getElementById("ah-3d-frame");' . "\n"
+        . '  var fresh = frame.cloneNode(false);' . "\n"
+        . '  fresh.src = "model-viewer.html#"'
         . ' + encodeURIComponent(btn.getAttribute("data-config"));' . "\n"
+        . '  frame.parentNode.replaceChild(fresh, frame);' . "\n"
         . '  panel.style.display = "block";' . "\n"
         . '  panel.scrollIntoView();' . "\n"
         . '}' . "\n"
