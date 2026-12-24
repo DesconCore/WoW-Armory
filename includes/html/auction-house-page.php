@@ -148,7 +148,7 @@ function ArmoryHtmlAuctionFetch($search, $house, $limit = 100) {
     $icons = array();
     if(count($shown)) {
         $templates = Armory::$wDB->select(
-            "SELECT `entry`, `name`, `Quality`, `displayid`"
+            "SELECT `entry`, `name`, `Quality`, `displayid`, `InventoryType`"
             . " FROM `item_template` WHERE `entry` IN (%s)",
             array_values($shown));
         $displayIds = array();
@@ -180,8 +180,55 @@ function ArmoryHtmlAuctionFetch($search, $house, $limit = 100) {
         $displayId = $template ? (int)$template['displayid'] : 0;
         $rows[$index]['icon'] = isset($icons[$displayId])
             ? $icons[$displayId] : 'inv_misc_questionmark';
+        $rows[$index]['inventoryType'] = $template
+            ? (int)$template['InventoryType'] : 0;
+        $rows[$index]['displayId'] = $displayId;
     }
     return array($rows, $total);
+}
+
+
+/**
+ * 3D viewer config for one item, or null when it has no visible
+ * model. Reuses the character sheet viewer (model-viewer.html):
+ * a default human wears/holds the single item. Retail display IDs
+ * come from includes/model-items.json, the same map the sheet
+ * uses; unmapped items fall back to the 3.3.5 display ID.
+ */
+function ArmoryHtmlAuctionModelConfig($row) {
+    static $modelItems = null;
+    if($modelItems === null) {
+        $mapFile = __ARMORYDIRECTORY__ . '/includes/model-items.json';
+        $modelItems = is_file($mapFile)
+            ? json_decode(file_get_contents($mapFile), true) : array();
+        if(!is_array($modelItems)) {
+            $modelItems = array();
+        }
+    }
+    $entry = (int)$row['entry'];
+    if(isset($modelItems[$entry])) {
+        $invType = (int)$modelItems[$entry][0];
+        $display = (int)$modelItems[$entry][1];
+    }
+    else {
+        $invType = isset($row['inventoryType'])
+            ? (int)$row['inventoryType'] : 0;
+        $display = isset($row['displayId']) ? (int)$row['displayId'] : 0;
+        if($display <= 0 || !in_array($invType,
+                array(1, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17,
+                      19, 20, 21, 22, 23, 24, 25, 26, 29), true)) {
+            return null;
+        }
+    }
+    if($display <= 0 || $entry === 5976) {
+        return null;
+    }
+    return array(
+        'race' => 1, 'gender' => 0, 'cls' => 1, 'chrModel' => 1,
+        'skin' => 0, 'face' => 0, 'hairStyle' => 0, 'hairColor' => 0,
+        'facialStyle' => 0,
+        'items' => array(array($invType, $display)),
+    );
 }
 
 /** Auction House body: search form plus the auction table. */
@@ -216,6 +263,9 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
         . '.ah-table tbody tr:hover td { background: rgba(255,248,220,0.65); }' . "\n"
         . '.ah-money { text-align: right; white-space: nowrap; }' . "\n"
         . '.ah-nowrap { white-space: nowrap; }' . "\n"
+        . '.ah-3d-btn { margin-left: 6px; cursor: pointer; }' . "\n"
+        . '#ah-3d-panel { display: none; margin: 10px 0; text-align: center; }' . "\n"
+        . '#ah-3d-frame { width: 321px; height: 444px; border: 0; }' . "\n"
         . '</style>' . "\n"
         . '<form method="get" action="auction-house.xml"'
         . ' style="margin: 10px 0;">' . "\n"
@@ -237,6 +287,28 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
         . ($total > count($rows)
             ? ', showing the ' . count($rows) . ' ending soonest' : '')
         . '.</p>' . "\n";
+
+    $html .= '<div id="ah-3d-panel"><h2 id="ah-3d-title"></h2>'
+        . '<iframe id="ah-3d-frame" title="3D item preview"></iframe>'
+        . '<p><button type="button" id="ah-3d-close">Close 3D</button></p>'
+        . '<p><em>Drag to rotate. If the model stays empty, this item'
+        . ' has no 3D metadata.</em></p></div>' . "\n"
+        . '<script type="text/javascript">' . "\n"
+        . 'function ahShow3d(btn) {' . "\n"
+        . '  var panel = document.getElementById("ah-3d-panel");' . "\n"
+        . '  document.getElementById("ah-3d-title").textContent ='
+        . ' btn.getAttribute("data-name");' . "\n"
+        . '  document.getElementById("ah-3d-frame").src ='
+        . ' "model-viewer.html#"'
+        . ' + encodeURIComponent(btn.getAttribute("data-config"));' . "\n"
+        . '  panel.style.display = "block";' . "\n"
+        . '  panel.scrollIntoView();' . "\n"
+        . '}' . "\n"
+        . 'document.getElementById("ah-3d-close").onclick = function() {' . "\n"
+        . '  document.getElementById("ah-3d-panel").style.display = "none";' . "\n"
+        . '  document.getElementById("ah-3d-frame").src = "about:blank";' . "\n"
+        . '};' . "\n"
+        . '</script>' . "\n";
 
     if(count($rows)) {
         $html .= '<table class="ah-table">'
@@ -261,6 +333,13 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
                 . '.png\') 0 0 no-repeat; padding: 2px 0 4px 25px;">'
                 . ArmoryHtmlEsc($row['name']) . '</a>'
                 . ($count > 1 ? ' x' . $count : '')
+                . (($modelConfig = ArmoryHtmlAuctionModelConfig($row))
+                    ? ' <button type="button" class="ah-3d-btn"'
+                      . ' data-name="' . ArmoryHtmlEsc($row['name']) . '"'
+                      . ' data-config="'
+                      . ArmoryHtmlEsc(json_encode($modelConfig)) . '"'
+                      . ' onclick="ahShow3d(this)">3D</button>'
+                    : '')
                 . '</td>'
                 . '<td>' . ArmoryHtmlEsc(
                     isset($row['seller']) && $row['seller'] !== null
