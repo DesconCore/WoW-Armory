@@ -28,18 +28,12 @@ define('load_achievements_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-// Load XSLT template
-$xml->LoadXSLT('character/talents.xsl');
-if(isset($_GET['n'])) {
-    $name = $_GET['n'];
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/character-talents-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
 }
-elseif(isset($_GET['cn'])) {
-    $name = $_GET['cn'];
-}
-else {
-    $name = false;
-}
+$name = isset($_GET['n']) ? $_GET['n']
+    : (isset($_GET['cn']) ? $_GET['cn'] : false);
 if(!isset($_GET['r'])) {
     $_GET['r'] = false;
 }
@@ -49,115 +43,66 @@ $isCharacter = $characters->CheckPlayer();
 if($_GET['r'] === false || !$characters->GetRealmName()) {
     $isCharacter = false;
 }
-// Get page cache
-if($isCharacter && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
-    $cache_id = $utils->GenerateCacheId('character-talents', $characters->GetName(), $characters->GetRealmName());
-    if($cache_data = $utils->GetCache($cache_id)) {
-        echo $cache_data;
-        echo sprintf('<!-- Restored from cache; id: %s -->', $cache_id);
+$tabUrl = $characters->GetUrlString();
+// Get page cache. The cache id carries an -html suffix so a page
+// cached as XML by the old XSLT version is never served as HTML.
+$cache_id = null;
+$cache_data = null;
+if($isCharacter && Armory::$armoryconfig['useCache'] == true
+    && !isset($_GET['skipCache'])) {
+    $cache_id = $utils->GenerateCacheId('character-talents-html',
+        $characters->GetName(), $characters->GetRealmName());
+    if($cached_html = $utils->GetCache($cache_id)) {
+        header('Content-Type: text/html; charset=UTF-8');
+        echo $cached_html;
+        echo sprintf('<!-- Restored from cache; id: %s -->',
+            $cache_id);
         exit;
     }
+    $cache_data = $utils->GenerateCacheData(
+        $characters->GetName(), $characters->GetGUID(),
+        'character-talents');
 }
-/** Basic info **/
-$achievements = $characters->GetAchievementMgr();
-$tabUrl = $characters->GetUrlString();
-/** Header **/
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'character-talents.xml');
-$xml->XMLWriter()->startElement('tabInfo');
-$xml->XMLWriter()->writeAttribute('subTab', 'talents');
-$xml->XMLWriter()->writeAttribute('tab', 'character');
-$xml->XMLWriter()->writeAttribute('tabGroup', 'character');
-$xml->XMLWriter()->writeAttribute('tabUrl', $tabUrl);
-$xml->XMLWriter()->endElement(); //tabInfo
+
 if(!$isCharacter) {
-    $xml->XMLWriter()->startElement('characterInfo');
-    $xml->XMLWriter()->writeAttribute('errCode', 'noCharacter');
-    $xml->XMLWriter()->endElement(); // characterInfo
-    $xml->XMLWriter()->endElement(); //page
-    $xml_cache_data = $xml->StopXML();
-    echo $xml_cache_data;
-    exit;
+    ArmoryHtmlShowTalentsPage($tabUrl, false, array());
 }
 $character_title = $characters->GetChosenTitleInfo();
 $character_element = $characters->GetHeader();
-$xml->XMLWriter()->startElement('characterInfo');
-if($utils->IsWriteRaw()) {
-    $xml->XMLWriter()->writeRaw('<character');
-    foreach($character_element as $c_elem_name => $c_elem_value) {
-        if($c_elem_name == 'charUrl') {
-            $xml->XMLWriter()->writeRaw(' ' . $c_elem_name .'="' .htmlspecialchars($c_elem_value).'"');
-        }
-        else {
-            $xml->XMLWriter()->writeRaw(' ' . $c_elem_name .'="' .$c_elem_value.'"');
-        }
-    }
-    $xml->XMLWriter()->writeRaw('>');
-    $xml->XMLWriter()->writeRaw('<modelBasePath value="http://eu.media.battle.net.edgesuite.net/"/></character>');
-}
-else {
-    $xml->XMLWriter()->startElement('character');
-    foreach($character_element as $c_elem_name => $c_elem_value) {
-        $xml->XMLWriter()->writeAttribute($c_elem_name, $c_elem_value);
-    }
-    $xml->XMLWriter()->startElement('modelBasePath');
-    $xml->XMLWriter()->writeAttribute('value', 'http://eu.media.battle.net.edgesuite.net/');
-    $xml->XMLWriter()->endElement();  //modelBasePath
-    $xml->XMLWriter()->endElement(); //character
+if(isset($character_element['guildUrl'])) {
+    // Write-raw locales carried &amp; in the XML attribute; the
+    // HTML renderer escapes the plain URL itself.
+    $character_element['guildUrl'] = str_replace('&amp;', '&',
+        $character_element['guildUrl']);
 }
 $talent_build = $characters->CalculateCharacterTalentBuild();
 $talent_points = $characters->CalculateCharacterTalents();
-$build = array();
-$points = array();
-$talent_info = array();
-$current_tree = array();
 $glyphs = $characters->GetCharacterGlyphs();
+$groups = array();
 for($i = 0; $i < 2; $i++) {
-    $points_i = (isset($talent_points['points'][$i]) && is_array($talent_points['points'][$i])) ? $talent_points['points'][$i] : array();
-    $current_tree[$i] = $utils->GetMaxArray($points_i);
-    $talent_info[$i] = array(
-        'treeOne'   => (isset($points_i[$characters->GetTalentTab(0)]) ? $points_i[$characters->GetTalentTab(0)] : 0),
-        'treeThree' => (isset($points_i[$characters->GetTalentTab(2)]) ? $points_i[$characters->GetTalentTab(2)] : 0),
-        'treeTwo'   => (isset($points_i[$characters->GetTalentTab(1)]) ? $points_i[$characters->GetTalentTab(1)] : 0),
-        'value'     => isset($talent_build[$i]) ? $talent_build[$i] : ''
+    $points_i = (isset($talent_points['points'][$i])
+        && is_array($talent_points['points'][$i]))
+        ? $talent_points['points'][$i] : array();
+    $current_tree = $utils->GetMaxArray($points_i);
+    $groups[] = array(
+        'active' => ($i == $characters->GetActiveSpec()) ? 1 : 0,
+        'group' => $i + 1,
+        'icon' => $characters->ReturnTalentTreeIcon($current_tree),
+        'prim' => $characters->ReturnTalentTreesNames($current_tree),
+        'spec' => array(
+            'treeOne' => isset($points_i[$characters->GetTalentTab(0)])
+                ? $points_i[$characters->GetTalentTab(0)] : 0,
+            'treeThree' =>
+                isset($points_i[$characters->GetTalentTab(2)])
+                ? $points_i[$characters->GetTalentTab(2)] : 0,
+            'treeTwo' => isset($points_i[$characters->GetTalentTab(1)])
+                ? $points_i[$characters->GetTalentTab(1)] : 0,
+            'value' => isset($talent_build[$i])
+                ? $talent_build[$i] : ''
+        ),
+        'glyphs' => isset($glyphs[$i]) ? $glyphs[$i] : array()
     );
 }
-$xml->XMLWriter()->startElement('talents');
-for($i = 0; $i < 2; $i++) {
-    $xml->XMLWriter()->startElement('talentGroup');
-    $xml->XMLWriter()->writeAttribute('active', ($i == $characters->GetActiveSpec()) ? 1 : 0);
-    $xml->XMLWriter()->writeAttribute('group', $i+1);
-    $xml->XMLWriter()->writeAttribute('icon', $characters->ReturnTalentTreeIcon($current_tree[$i]));
-    $xml->XMLWriter()->writeAttribute('prim', $characters->ReturnTalentTreesNames($current_tree[$i]));
-    $xml->XMLWriter()->startElement('talentSpec');
-    foreach($talent_info[$i] as $tinfo_key => $tinfo_value) {
-        $xml->XMLWriter()->writeAttribute($tinfo_key, $tinfo_value);
-    }
-    $xml->XMLWriter()->endElement(); //talentSpec
-    $xml->XMLWriter()->startElement('glyphs');
-    if(isset($glyphs[$i])) {
-        foreach($glyphs[$i] as $_glyph) {
-            $xml->XMLWriter()->startElement('glyph');
-            foreach($_glyph as $glyph_key => $glyph_value) {
-                $xml->XMLWriter()->writeAttribute($glyph_key, $glyph_value);
-            }
-            $xml->XMLWriter()->endElement(); //glyphs
-        }
-    }
-    $xml->XMLWriter()->endElement();  //glyphs
-    $xml->XMLWriter()->endElement(); //talentGroup
-}
-$xml->XMLWriter()->endElement();   //talents
-$xml->XMLWriter()->endElement();  //characterInfo
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-if(Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
-    // Write cache to file
-    $cache_data = $utils->GenerateCacheData($characters->GetName(), $characters->GetGUID(), 'character-talents');
-    $cache_handler = $utils->WriteCache($cache_id, $cache_data, $xml_cache_data);
-}
-exit;
+ArmoryHtmlShowTalentsPage($tabUrl, $character_element, $groups,
+    $cache_id, $cache_data);
 ?>

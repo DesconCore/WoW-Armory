@@ -28,77 +28,43 @@ define('load_achievements_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-if(isset($_GET['n'])) {
-    $name = $_GET['n'];
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/character-feed-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
 }
-elseif(isset($_GET['cn'])) {
-    $name = $_GET['cn'];
-}
-else {
-    $name = false;
-}
+$name = isset($_GET['n']) ? $_GET['n']
+    : (isset($_GET['cn']) ? $_GET['cn'] : false);
 if(!isset($_GET['r'])) {
     $_GET['r'] = false;
 }
 $realmId = $utils->GetRealmIdByName($_GET['r']);
+// The XSLT pulled the events in through a character-feed-data.xml
+// document() sub-request; load the feed directly instead. The
+// other default load options (achievements, info) stay as they
+// were for the character header.
+$characters->SetOptions(array('load_feeds' => true));
 $characters->BuildCharacter($name, $realmId, true, true);
 $isCharacter = $characters->CheckPlayer();
 if($_GET['r'] === false || !$characters->GetRealmName()) {
     $isCharacter = false;
 }
 $tabUrl = $characters->GetUrlString();
-$xml->LoadXSLT('character/feed.xsl');
-/** Header **/
-// Load XSLT template
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'character-feed.xml');
-$xml->XMLWriter()->startElement('tabInfo');
-$xml->XMLWriter()->writeAttribute('subTab', 'feed');
-$xml->XMLWriter()->writeAttribute('tab', 'character');
-$xml->XMLWriter()->writeAttribute('tabGroup', 'character');
-$xml->XMLWriter()->writeAttribute('tabUrl', $tabUrl);
-$xml->XMLWriter()->endElement(); //tabInfo
 if(!$isCharacter) {
-    $xml->XMLWriter()->startElement('characterInfo');
-    $xml->XMLWriter()->writeAttribute('errCode', 'noCharacter');
-    $xml->XMLWriter()->endElement(); // characterInfo
-    $xml->XMLWriter()->endElement(); //page
-    $xml_cache_data = $xml->StopXML();
-    echo $xml_cache_data;
-    exit;
+    ArmoryHtmlShowFeedPage($tabUrl, false, array(), false);
 }
 $character_title = $characters->GetChosenTitleInfo();
 $character_element = $characters->GetHeader();
-$xml->XMLWriter()->startElement('characterInfo');
-if($utils->IsWriteRaw()) {
-    $xml->XMLWriter()->writeRaw('<character');
-    foreach($character_element as $c_elem_name => $c_elem_value) {
-        if($c_elem_name == 'charUrl') {
-            $xml->XMLWriter()->writeRaw(' ' . $c_elem_name .'="' .htmlspecialchars($c_elem_value).'"');
-        }
-        else {
-            $xml->XMLWriter()->writeRaw(' ' . $c_elem_name .'="' .$c_elem_value.'"');
-        }
-    }
-    $xml->XMLWriter()->writeRaw('>');
-    $xml->XMLWriter()->writeRaw('<modelBasePath value="http://eu.media.battle.net.edgesuite.net/"/></character>');
+if(isset($character_element['guildUrl'])) {
+    // Write-raw locales carried &amp; in the XML attribute; the
+    // HTML renderer escapes the plain URL itself.
+    $character_element['guildUrl'] = str_replace('&amp;', '&',
+        $character_element['guildUrl']);
 }
-else {
-    $xml->XMLWriter()->startElement('character');
-    foreach($character_element as $c_elem_name => $c_elem_value) {
-        $xml->XMLWriter()->writeAttribute($c_elem_name, $c_elem_value);
-    }
-    $xml->XMLWriter()->startElement('modelBasePath');
-    $xml->XMLWriter()->writeAttribute('value', 'http://eu.media.battle.net.edgesuite.net/');
-    $xml->XMLWriter()->endElement();  //modelBasePath
-    $xml->XMLWriter()->endElement(); //character
-}
-$xml->XMLWriter()->endElement();  //characterInfo
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-exit;
+$character_feed = $characters->GetCharacterFeed(true);
+// The owned flag formerly came from a character-model.xml
+// document() sub-request.
+$owned = $utils->IsAccountHaveCurrentCharacter(
+    $characters->GetGUID(), $characters->GetRealmID());
+ArmoryHtmlShowFeedPage($tabUrl, $character_element,
+    is_array($character_feed) ? $character_feed : array(), $owned);
 ?>

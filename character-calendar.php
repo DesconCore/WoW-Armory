@@ -28,92 +28,54 @@ define('load_achievements_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-if(isset($_GET['n'])) {
-    $name = $_GET['n'];
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/character-calendar-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
 }
-elseif(isset($_GET['cn'])) {
-    $name = $_GET['cn'];
-}
-else {
-    $name = false;
-}
+$name = isset($_GET['n']) ? $_GET['n']
+    : (isset($_GET['cn']) ? $_GET['cn'] : false);
 if(!isset($_GET['r'])) {
     $_GET['r'] = false;
 }
 $realmId = $utils->GetRealmIdByName($_GET['r']);
 $characters->BuildCharacter($name, $realmId, true, true);
 $isCharacter = $characters->CheckPlayer();
-$achievements = $characters->GetAchievementMgr();
 if($_GET['r'] === false || !$characters->GetRealmName()) {
     $isCharacter = false;
 }
-// Get page cache
-if($isCharacter && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
-    $cache_id = $utils->GenerateCacheId('character-calendar', $characters->GetName(), $characters->GetRealmName());
-    if($cache_data = $utils->GetCache($cache_id)) {
-        echo $cache_data;
-        echo sprintf('<!-- Restored from cache; id: %s -->', $cache_id);
+$tabUrl = $characters->GetUrlString();
+$achievements = $characters->GetAchievementMgr();
+// Get page cache. The cache id carries an -html suffix so a page
+// cached as XML by the old XSLT version is never served as HTML.
+$cache_id = null;
+$cache_data = null;
+if($isCharacter && Armory::$armoryconfig['useCache'] == true
+    && !isset($_GET['skipCache'])) {
+    $cache_id = $utils->GenerateCacheId('character-calendar-html',
+        $characters->GetName(), $characters->GetRealmName());
+    if($cached_html = $utils->GetCache($cache_id)) {
+        header('Content-Type: text/html; charset=UTF-8');
+        echo $cached_html;
+        echo sprintf('<!-- Restored from cache; id: %s -->',
+            $cache_id);
         exit;
     }
+    $cache_data = $utils->GenerateCacheData(
+        $characters->GetName(), $characters->GetGUID(),
+        'character-calendar');
 }
-$tabUrl = $characters->GetUrlString();
-// Load XSLT template
-$xml->LoadXSLT('character/calendar.xsl');
-/** Header **/
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'character-calendar.xml');
-$xml->XMLWriter()->startElement('tabInfo');
-$xml->XMLWriter()->writeAttribute('subTab', 'calendar');
-$xml->XMLWriter()->writeAttribute('tab', 'character');
-$xml->XMLWriter()->writeAttribute('tabGroup', 'character');
-$xml->XMLWriter()->writeAttribute('tabUrl', $tabUrl);
-$xml->XMLWriter()->endElement(); //tabInfo
+
 if(!$isCharacter) {
-    $xml->XMLWriter()->startElement('characterInfo');
-    $xml->XMLWriter()->writeAttribute('errCode', 'noCharacter');
-    $xml->XMLWriter()->endElement(); // characterInfo
-    $xml->XMLWriter()->endElement(); //page
-    $xml_cache_data = $xml->StopXML();
-    echo $xml_cache_data;
-    exit;
+    ArmoryHtmlShowCalendarPage($tabUrl, false);
 }
 $character_title = $characters->GetChosenTitleInfo();
 $character_element = $characters->GetHeader();
-$xml->XMLWriter()->startElement('characterInfo');
-if($utils->IsWriteRaw()) {
-    $xml->XMLWriter()->writeRaw('<character');
-    foreach($character_element as $c_elem_name => $c_elem_value) {
-        if($c_elem_name == 'charUrl') {
-            $xml->XMLWriter()->writeRaw(' ' . $c_elem_name .'="' .htmlspecialchars($c_elem_value).'"');
-        }
-        else {
-            $xml->XMLWriter()->writeRaw(' ' . $c_elem_name .'="' .$c_elem_value.'"');
-        }
-    }
-    $xml->XMLWriter()->writeRaw('>');
-    $xml->XMLWriter()->writeRaw('<modelBasePath value="http://eu.media.battle.net.edgesuite.net/"/></character>');
+if(isset($character_element['guildUrl'])) {
+    // Write-raw locales carried &amp; in the XML attribute; the
+    // HTML renderer escapes the plain URL itself.
+    $character_element['guildUrl'] = str_replace('&amp;', '&',
+        $character_element['guildUrl']);
 }
-else {
-    $xml->XMLWriter()->startElement('character');
-    foreach($character_element as $c_elem_name => $c_elem_value) {
-        $xml->XMLWriter()->writeAttribute($c_elem_name, $c_elem_value);
-    }
-    $xml->XMLWriter()->startElement('modelBasePath');
-    $xml->XMLWriter()->writeAttribute('value', 'http://eu.media.battle.net.edgesuite.net/');
-    $xml->XMLWriter()->endElement();  //modelBasePath
-    $xml->XMLWriter()->endElement(); //character
-}
-$xml->XMLWriter()->endElement();  //characterInfo
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-if(Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
-    // Write cache to file
-    $cache_data = $utils->GenerateCacheData($characters->GetName(), $characters->GetGUID(), 'character-calendar');
-    $cache_handler = $utils->WriteCache($cache_id, $cache_data, $xml_cache_data);
-}
-exit;
+ArmoryHtmlShowCalendarPage($tabUrl, $character_element,
+    $cache_id, $cache_data);
 ?>

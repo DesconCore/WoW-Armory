@@ -23,25 +23,14 @@
  **/
 
 define('__ARMORY__', true);
-if(!@include('includes/armory_loader.php')) {
+
+if(!@include('includes/armory_loader.php')) 
+{
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
-/** Header **/
-$xml->LoadXSLT('factions.xsl');
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->startElement('tabInfo');
-$xml->XMLWriter()->writeAttribute('subTab', 'bc');
-$xml->XMLWriter()->writeAttribute('tab', 'factions');
-$xml->XMLWriter()->writeAttribute('tabGroup', 'dungeons_and_factions');
-$xml->XMLWriter()->startElement('factions');
-$xml->XMLWriter()->writeAttribute('release', 'bc');
-$xml->XMLWriter()->writeAttribute('releaseid', 1);
-$xml->XMLWriter()->endElement();   //factions
-$xml->XMLWriter()->endElement();  //tabInfo
-$xml->XMLWriter()->endElement(); //page
-echo $xml->StopXML();
-exit;
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/factions-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
+ArmoryHtmlShowFactionsPage('bc', 1);
 ?>
