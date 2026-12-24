@@ -308,7 +308,7 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
         . ' btn.getAttribute("data-name");' . "\n"
         . '  var frame = document.getElementById("ah-3d-frame");' . "\n"
         . '  var fresh = frame.cloneNode(false);' . "\n"
-        . '  fresh.src = "model-viewer.html#"'
+        . '  fresh.src = "model-viewer.html?v=2#"'
         . ' + encodeURIComponent(btn.getAttribute("data-config"));' . "\n"
         . '  frame.parentNode.replaceChild(fresh, frame);' . "\n"
         . '  panel.style.display = "block";' . "\n"

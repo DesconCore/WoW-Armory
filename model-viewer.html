@@ -217,6 +217,7 @@ $(window).on('load', function () {
     c = JSON.parse(decodeURIComponent(window.location.hash.substring(1)));
   } catch (e) { return; }
   if (c.itemOnly) {
+    if (!c.display) { return; }
     // Standalone item model, no character: ZamModelViewer types
     // ITEM/HELM/SHOULDER load meta/item (or meta/armor/<slot> for
     // helm/shoulder) metadata for the display ID alone.
@@ -230,7 +231,7 @@ $(window).on('load', function () {
         container: $('#model'),
         hd: true,
         aspect: 321 / 444,
-        models: { type: itemType, id: c.display }
+        models: [{ type: itemType, id: c.display }]
       });
       var tries = 0;
       var timer = setInterval(function () {
@@ -245,6 +246,7 @@ $(window).on('load', function () {
     } catch (e) { /* empty panel fallback stays */ }
     return;
   }
+  if (!c.chrModel) { return; }
   $.getJSON('model-proxy.php?v=4&path=live/meta/charactercustomization/' + c.chrModel + '.json')
     .done(function (data) {
       try {
