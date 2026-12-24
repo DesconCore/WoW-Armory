@@ -208,6 +208,15 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
         . ($realm !== '' ? ' on ' . ArmoryHtmlEsc($realm) : '')
         . '. Viewing only &mdash; bidding and buying happen in game.'
         . '</em></b>' . "\n"
+        . '<style type="text/css">' . "\n"
+        . '.ah-table { width: 100%; border-collapse: collapse; margin-top: 6px; }' . "\n"
+        . '.ah-table th { text-align: left; padding: 5px 8px; border-bottom: 2px solid #8a6d3b; white-space: nowrap; }' . "\n"
+        . '.ah-table td { padding: 4px 8px; border-bottom: 1px solid rgba(138,109,59,0.35); vertical-align: middle; }' . "\n"
+        . '.ah-table tbody tr:nth-child(even) td { background: rgba(255,248,220,0.35); }' . "\n"
+        . '.ah-table tbody tr:hover td { background: rgba(255,248,220,0.65); }' . "\n"
+        . '.ah-money { text-align: right; white-space: nowrap; }' . "\n"
+        . '.ah-nowrap { white-space: nowrap; }' . "\n"
+        . '</style>' . "\n"
         . '<form method="get" action="auction-house.xml"'
         . ' style="margin: 10px 0;">' . "\n"
         . '<input type="text" name="q" value="'
@@ -230,14 +239,14 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
         . '.</p>' . "\n";
 
     if(count($rows)) {
-        $html .= '<table style="width: 100%; border-collapse: collapse;">'
+        $html .= '<table class="ah-table">'
             . "\n" . '<thead><tr>'
-            . '<th style="text-align: left;">Item</th>'
-            . '<th style="text-align: left;">Seller</th>'
-            . '<th style="text-align: left;">House</th>'
-            . '<th style="text-align: right;">Current Bid</th>'
-            . '<th style="text-align: right;">Buyout</th>'
-            . '<th style="text-align: left;">Time Left</th>'
+            . '<th>Item</th>'
+            . '<th>Seller</th>'
+            . '<th>House</th>'
+            . '<th class="ah-money">Current Bid</th>'
+            . '<th class="ah-money">Buyout</th>'
+            . '<th class="ah-nowrap">Time Left</th>'
             . '</tr></thead>' . "\n" . '<tbody>' . "\n";
         foreach($rows as $row) {
             $bid = (int)$row['lastbid'] > 0
@@ -258,15 +267,15 @@ function ArmoryHtmlAuctionHouseContent($lang, $search, $house, $rows, $total) {
                         ? $row['seller'] : '-') . '</td>'
                 . '<td>' . ArmoryHtmlEsc(isset($houseNames[(int)$row['houseid']])
                     ? $houseNames[(int)$row['houseid']] : '-') . '</td>'
-                . '<td style="text-align: right;">'
+                . '<td class="ah-money">'
                 . ArmoryHtmlAuctionMoney($bid)
                 . ((int)$row['lastbid'] > 0 ? '' : ' (starting)')
                 . '</td>'
-                . '<td style="text-align: right;">'
+                . '<td class="ah-money">'
                 . ((int)$row['buyoutprice'] > 0
                     ? ArmoryHtmlAuctionMoney($row['buyoutprice']) : '-')
                 . '</td>'
-                . '<td>' . ArmoryHtmlAuctionTimeLeft($row['time'], $now)
+                . '<td class="ah-nowrap">' . ArmoryHtmlAuctionTimeLeft($row['time'], $now)
                 . '</td>'
                 . '</tr>' . "\n";
         }
