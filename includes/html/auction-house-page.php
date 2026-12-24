@@ -223,11 +223,19 @@ function ArmoryHtmlAuctionModelConfig($row) {
     if($display <= 0 || $entry === 5976) {
         return null;
     }
+    // Item alone, no character: only slots with a standalone model
+    // in the viewer (helm, shoulders, weapons, shield, off-hand,
+    // ranged). Texture-only armor (chest, legs, gloves, boots,
+    // bracers, belt, shirt, tabard, cloak) has no standalone
+    // model, so those rows get no 3D button.
+    if(!in_array($invType,
+            array(1, 3, 13, 14, 15, 17, 21, 22, 23, 25, 26), true)) {
+        return null;
+    }
     return array(
-        'race' => 1, 'gender' => 0, 'cls' => 1, 'chrModel' => 1,
-        'skin' => 0, 'face' => 0, 'hairStyle' => 0, 'hairColor' => 0,
-        'facialStyle' => 0,
-        'items' => array(array($invType, $display)),
+        'itemOnly' => true,
+        'invType' => $invType,
+        'display' => $display,
     );
 }
 

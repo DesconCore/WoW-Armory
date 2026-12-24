@@ -216,6 +216,35 @@ $(window).on('load', function () {
   try {
     c = JSON.parse(decodeURIComponent(window.location.hash.substring(1)));
   } catch (e) { return; }
+  if (c.itemOnly) {
+    // Standalone item model, no character: ZamModelViewer types
+    // ITEM/HELM/SHOULDER load meta/item (or meta/armor/<slot> for
+    // helm/shoulder) metadata for the display ID alone.
+    try {
+      var itemType = c.invType === 1 ? ZamModelViewer.Wow.Types.HELM
+        : c.invType === 3 ? ZamModelViewer.Wow.Types.SHOULDER
+        : ZamModelViewer.Wow.Types.ITEM;
+      window.viewer = new ZamModelViewer({
+        type: ZamModelViewer.WOW,
+        contentPath: 'model-proxy.php?v=4&path=live/',
+        container: $('#model'),
+        hd: true,
+        aspect: 321 / 444,
+        models: { type: itemType, id: c.display }
+      });
+      var tries = 0;
+      var timer = setInterval(function () {
+        tries++;
+        if (document.querySelector('#model canvas')) {
+          clearInterval(timer);
+          window.parent.postMessage('armory-model3d-ready', window.location.origin);
+        } else if (tries > 50) {
+          clearInterval(timer);
+        }
+      }, 200);
+    } catch (e) { /* empty panel fallback stays */ }
+    return;
+  }
   $.getJSON('model-proxy.php?v=4&path=live/meta/charactercustomization/' + c.chrModel + '.json')
     .done(function (data) {
       try {
