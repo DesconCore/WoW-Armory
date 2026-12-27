@@ -62,6 +62,31 @@ if(!$isCharacter) {
     }
     ArmoryHtmlShowSheetErrorPage();
 }
+if(isset($_GET['sheetHtml'])) {
+    // HTML migration, step 2 for the sheet: opt-in preview of the
+    // character tabs/header rendered as HTML (same markup sheet.xsl
+    // produced), so it can be compared with the normal page logged
+    // in and out. Without sheetHtml the found character still uses
+    // the XML/XSLT path below, unchanged; the preview goes away
+    // when the sheet body moves to HTML.
+    if(!@include('includes/html/character-sheet-page.php')) {
+        die('<b>Fatal error:</b> unable to load system files.');
+    }
+    $character_title = $characters->GetChosenTitleInfo();
+    $character_element = $characters->GetHeader();
+    if(isset($character_element['guildUrl'])) {
+        // Write-raw locales carried &amp; in the XML attribute; the
+        // HTML renderer escapes the plain URL itself.
+        $character_element['guildUrl'] = str_replace('&amp;', '&',
+            $character_element['guildUrl']);
+    }
+    $arenateams->guid = $characters->GetGUID();
+    $character_arenateams = $arenateams->GetCharacterArenaTeamInfo();
+    ArmoryHtmlShowSheetHeaderPage($characters->GetUrlString(),
+        $character_element,
+        is_array($character_arenateams)
+            ? count($character_arenateams) : 0);
+}
 header('Content-type: text/xml');
 // Get page cache
 if($isCharacter && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
