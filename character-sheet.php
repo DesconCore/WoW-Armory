@@ -33,7 +33,6 @@ define('load_itemprototype_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-header('Content-type: text/xml');
 if(isset($_GET['n'])) {
     $name = $_GET['n'];
 }
@@ -53,6 +52,17 @@ $isCharacter = $characters->CheckPlayer();
 if($_GET['r'] === false || !$characters->GetRealmName()) {
     $isCharacter = false;
 }
+if(!$isCharacter) {
+    // HTML migration, step 1 for the sheet: the no-character error
+    // renders as HTML (same markup sheet.xsl produced for
+    // errCode="noCharacter") without building XML or running XSLT.
+    // A found character still uses the XML/XSLT path below, unchanged.
+    if(!@include('includes/html/character-sheet-page.php')) {
+        die('<b>Fatal error:</b> unable to load system files.');
+    }
+    ArmoryHtmlShowSheetErrorPage();
+}
+header('Content-type: text/xml');
 // Get page cache
 if($isCharacter && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
     $cache_id = $utils->GenerateCacheId('character-sheet', $characters->GetName(), $characters->GetRealmName());
@@ -79,15 +89,6 @@ $xml->XMLWriter()->writeAttribute('tab', 'character');
 $xml->XMLWriter()->writeAttribute('tabGroup', 'character');
 $xml->XMLWriter()->writeAttribute('tabUrl', $tabUrl);
 $xml->XMLWriter()->endElement(); //tabInfo
-if(!$isCharacter) {
-    $xml->XMLWriter()->startElement('characterInfo');
-    $xml->XMLWriter()->writeAttribute('errCode', 'noCharacter');
-    $xml->XMLWriter()->endElement();  //characterInfo
-    $xml->XMLWriter()->endElement(); //page
-    $xml_cache_data = $xml->StopXML();
-    echo $xml_cache_data;
-    exit;
-}
 $character_title = $characters->GetChosenTitleInfo();
 $character_element = $characters->GetHeader();
 $character_arenateams = $arenateams->GetCharacterArenaTeamInfo();
