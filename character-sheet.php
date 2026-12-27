@@ -63,9 +63,9 @@ if(!$isCharacter) {
     ArmoryHtmlShowSheetErrorPage();
 }
 if(isset($_GET['sheetHtml'])) {
-    // HTML migration, steps 2-5 for the sheet: opt-in preview of
-    // the character tabs/header, paperdoll/3D, gear list table
-    // and stats column
+    // HTML migration, steps 2-6 for the sheet: opt-in preview of
+    // the character tabs/header, paperdoll/3D, gear list table,
+    // stats column and right column
     // rendered as HTML
     // (same markup sheet.xsl produced), so it can be compared with
     // the normal page logged
@@ -130,6 +130,47 @@ if(isset($_GET['sheetHtml'])) {
         $sheet_stats['defenses'][$stat] =
             $characters->GetCharacterStat($stat, 1);
     }
+    // Right column data, same sources the XML path below uses
+    // (talent specs, professions, arena teams) plus the feed and
+    // owned flag the XSL pulled in through document() requests.
+    // LOAD_ALL already loaded the feed data.
+    $sheet_specs = array();
+    $talent_data = $characters->CalculateCharacterTalents();
+    if($talent_data && is_array($talent_data)) {
+        $activeSpec = $characters->GetActiveSpec();
+        $specCount = $characters->GetSpecCount();
+        for($i = 0; $i < $specCount; $i++) {
+            $current_tree = $utils->GetMaxArray(
+                $talent_data['points'][$i]);
+            $sheet_specs[$i + 1] = array(
+                'group' => $i + 1,
+                'icon' => $characters->ReturnTalentTreeIcon(
+                    $current_tree),
+                'prim' => $characters->ReturnTalentTreesNames(
+                    $current_tree),
+                'treeOne' => $talent_data['points'][$i]
+                    [$characters->GetTalentTab(0)],
+                'treeTwo' => $talent_data['points'][$i]
+                    [$characters->GetTalentTab(1)],
+                'treeThree' => $talent_data['points'][$i]
+                    [$characters->GetTalentTab(2)],
+            );
+            if($activeSpec == $i) {
+                $sheet_specs[$i + 1]['active'] = 1;
+            }
+        }
+    }
+    if(!isset($sheet_specs[1])) {
+        $sheet_specs[1] = array(
+            'group' => 1,
+            'icon' => 'ability_seal',
+            'prim' => null,
+            'treeOne' => 0,
+            'treeTwo' => 0,
+            'treeThree' => 0,
+        );
+    }
+    $sheet_feed = $characters->GetCharacterFeed();
     ArmoryHtmlShowSheetHeaderPage($characters->GetUrlString(),
         $character_element,
         is_array($character_arenateams)
@@ -140,6 +181,17 @@ if(isset($_GET['sheetHtml'])) {
             'items' => $paperdoll_items,
             'modelConfig' => $characters->GetModelViewerConfig(),
             'stats' => $sheet_stats,
+            'rightColumn' => array(
+                'specs' => $sheet_specs,
+                'professions' =>
+                    $characters->GetCharacterProfessions(),
+                'arenaTeams' => $character_arenateams,
+                'feed' => is_array($sheet_feed)
+                    ? $sheet_feed : array(),
+                'owned' => $utils->IsAccountHaveCurrentCharacter(
+                    $characters->GetGUID(),
+                    $characters->GetRealmID()),
+            ),
             'statsNotice' => $characters->IsStatsMissing()
                 ? 'Character stats are estimated from equipment '
                 . 'because the server has not saved them yet. '

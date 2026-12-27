@@ -6,7 +6,8 @@
  * Page-by-page migration away from XML/XSLT, last and largest page:
  * step 1 renders the no-character error, step 2 the character
  * tabs/header, step 3 the paperdoll/3D, step 4 the stats
- * column and step 5 the gear list table (opt-in preview), the same
+ * column, step 5 the gear list table and step 6 the right
+ * column (opt-in preview), the same
  * markup _layout/character/sheet.xsl produced for
  * characterInfo/@errCode="noCharacter" (dataElement/parchment/list/
  * player-side notab/info-pane around the shared errorSection), inside
@@ -83,9 +84,9 @@ function ArmoryHtmlSheetContentClose() {
 }
 
 /**
- * Sheet header/tabs content (migration steps 2-5): tabs plus the
- * shared character header and, when given, the paperdoll/3D and
- * stats column, in the sheet wrappers. Items still render
+ * Sheet header/tabs content (migration steps 2-6): tabs plus the
+ * shared character header and, when given, the paperdoll/3D,
+ * stats column and right column, in the sheet wrappers. Items still render
  * through XML/XSLT on
  * the normal path; this is shown only by the opt-in preview in
  * character-sheet.php until the body moves here.
@@ -97,6 +98,12 @@ function ArmoryHtmlSheetHeaderContent($lang, $tabUrl, $header,
         . ArmoryHtmlCharHeader($lang, $header)
         . (is_array($paperdoll)
             ? ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll)
+            : '')
+        . (is_array($paperdoll)
+            && isset($paperdoll['rightColumn'])
+            && is_array($paperdoll['rightColumn'])
+            ? ArmoryHtmlSheetRightColumn($lang, $header,
+                $paperdoll['rightColumn'])
             : '')
         . ArmoryHtmlSheetContentClose();
 }
@@ -235,7 +242,7 @@ function ArmoryHtmlSheetModel($header, $modelConfig) {
 }
 
 /**
- * Paperdoll/3D block (migration steps 3-5): gear-profile with the
+ * Paperdoll/3D block (migration steps 3-6): gear-profile with the
  * display toggles, health/secondary bars, left/right/bottom gear
  * slots, the 3D center, the gear list table and, when given, the
  * stats column (stats_drop) plus the estimated-stats notice, same
@@ -441,6 +448,341 @@ function ArmoryHtmlSheetGearList($lang, $header, $items) {
         $html .= '</td>' . "\n" . '</tr>' . "\n";
     }
     return $html . '</table>' . "\n";
+}
+
+/** One talent spec link in the right column (sheet.xsl spec). */
+function ArmoryHtmlSheetSpecLink($lang, $header, $spec, $group) {
+    $charUrl = ArmoryHtmlCharVal($header, 'charUrl');
+    if(!$spec) {
+        // No second spec: the n/a placeholder sheet.xsl showed.
+        return '<a id="replaceTalentSpecText2" '
+            . 'class="na_right_empty staticTip" '
+            . 'onmouseover="setTipText(\''
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'unsorted',
+                'notApplicable.tooltip'))
+            . '\');" href="javascript:void(0)">' . "\n"
+            . '<span class="talent_name"> '
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'unsorted',
+                'notApplicable'))
+            . '</span>' . "\n" . '</a>' . "\n";
+    }
+    $class = $group == 2 ? 'right_spec' : '';
+    if(ArmoryHtmlCharVal($spec, 'active') === '1') {
+        $class = trim($class . ' active_spec');
+    }
+    return '<a' . ($class !== '' ? ' class="' . $class . '"' : '')
+        . ' id="replaceTalentSpecText' . ($group == 2 ? '2' : '')
+        . '" href="character-talents.xml?'
+        . ArmoryHtmlEsc($charUrl) . '&amp;group=' . $group . '">'
+        . "\n"
+        . '<span class="talent_icon"><img '
+        . 'src="wow-icons/_images/43x43/'
+        . ArmoryHtmlEsc(ArmoryHtmlCharVal($spec, 'icon'))
+        . '.png" /></span>' . "\n"
+        . '<span class="talent_name">'
+        . ArmoryHtmlEsc(ArmoryHtmlCharVal($spec, 'prim'))
+        . ' <span class="talent_value">'
+        . ArmoryHtmlEsc(ArmoryHtmlCharVal($spec, 'treeOne'))
+        . '/' . ArmoryHtmlEsc(ArmoryHtmlCharVal($spec, 'treeTwo'))
+        . '/' . ArmoryHtmlEsc(ArmoryHtmlCharVal($spec, 'treeThree'))
+        . '</span></span>' . "\n" . '</a>' . "\n";
+}
+
+/**
+ * Professions / PvP block of the right column (sheet.xsl prof).
+ * The XSL chose PvP info whenever character/@tournamentRealm was
+ * empty, and GetHeader() never sets it, so the normal page always
+ * shows the PvP block and the professions branch is dead; the
+ * preview keeps that exact behaviour and only shows professions
+ * if a tournamentRealm value ever appears.
+ */
+function ArmoryHtmlSheetProfessions($lang, $header, $right) {
+    $html = '<div class="prof">' . "\n";
+    if(ArmoryHtmlCharVal($header, 'tournamentRealm') === '') {
+        $member = null;
+        $teams = isset($right['arenaTeams'])
+            && is_array($right['arenaTeams'])
+            ? $right['arenaTeams'] : array();
+        foreach($teams as $team) {
+            if(!isset($team['data']['size'])
+                    || (string)$team['data']['size'] !== '3'
+                    || !isset($team['members'])
+                    || !is_array($team['members'])) {
+                continue;
+            }
+            foreach($team['members'] as $candidate) {
+                if(ArmoryHtmlCharVal($candidate, 'name')
+                        === ArmoryHtmlCharVal($header, 'name')) {
+                    $member = $candidate;
+                    break 2;
+                }
+            }
+        }
+        $na = ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'general',
+            'armory.labels.na'));
+        $html .= '<h4>'
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
+                'pvpinfo'))
+            . '</h4>' . "\n"
+            . '<div class="tooltipContentSpecial">' . "\n"
+            . '<div class="prof_bg">' . "\n"
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
+                'personalrating')) . ' ';
+        $html .= $member
+            ? ArmoryHtmlEsc(ArmoryHtmlCharVal($member,
+                'contribution'))
+            : '<span style="font-size: 11px;">' . $na . '</span>';
+        $html .= ' ' . ArmoryHtmlEsc(ArmoryHtmlStr($lang,
+                'propass', 'winrecord')) . ' ';
+        if($member) {
+            $won = (int)ArmoryHtmlCharVal($member,
+                'seasonGamesWon');
+            $played = (int)ArmoryHtmlCharVal($member,
+                'seasonGamesPlayed');
+            $html .= $won . ' - ' . ($played - $won);
+        }
+        else {
+            $html .= '<span style="color:#FFFFFF">' . $na
+                . '</span>';
+        }
+        $html .= ' <br />' . "\n"
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
+                'winpercentage')) . ' ';
+        if(!$member) {
+            $html .= '<span style="color:#FFFFFF">' . $na
+                . '</span>';
+        }
+        elseif((int)ArmoryHtmlCharVal($member,
+                'seasonGamesPlayed') === 0) {
+            $html .= '0%';
+        }
+        else {
+            $html .= round((int)ArmoryHtmlCharVal($member,
+                    'seasonGamesWon')
+                / (int)ArmoryHtmlCharVal($member,
+                    'seasonGamesPlayed') * 100) . '%';
+        }
+        return $html . "\n" . '</div>' . "\n" . '</div>' . "\n"
+            . '</div>' . "\n";
+    }
+    $professions = isset($right['professions'])
+        && is_array($right['professions'])
+        ? array_values($right['professions']) : array();
+    $html .= '<h4>'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'characterSheet',
+            'armory.character.professions-primary'))
+        . '</h4>' . "\n"
+        . '<div class="prof_bg">' . "\n";
+    foreach($professions as $profession) {
+        $html .= '<div class="char_profession">' . "\n"
+            . '<div class="prof_icon"><img '
+            . 'src="images/icons/professions/'
+            . ArmoryHtmlEsc(ArmoryHtmlCharVal($profession, 'key'))
+            . '-sm.gif"/></div>' . "\n"
+            . '<div class="prof_name"><div>'
+            . ArmoryHtmlEsc(ArmoryHtmlCharVal($profession, 'name'))
+            . '</div>' . "\n"
+            . '<div class="prof_value">'
+            . ArmoryHtmlEsc(ArmoryHtmlCharVal($profession, 'value'))
+            . '</div>' . "\n" . '</div>' . "\n" . '</div>' . "\n";
+    }
+    if(count($professions) === 1) {
+        $html .= '<div class="char_profession staticTip" '
+            . 'onmouseover="setTipText(\''
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'common',
+                'armory.none'))
+            . '\')">' . "\n"
+            . '<div class="prof_icon"><img '
+            . 'src="images/icons/professions/none-sm.gif"/></div>'
+            . "\n"
+            . '<div class="prof_name">'
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'general',
+                'armory.labels.na'))
+            . '</div>' . "\n" . '</div>' . "\n";
+    }
+    if(count($professions) === 0) {
+        $html .= '<div class="no_skills">'
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'common',
+                'armory.none'))
+            . '</div>' . "\n";
+    }
+    return $html . '</div>' . "\n" . '</div>' . "\n";
+}
+
+/** One mini-feed entry in the right column (sheet.xsl feed). */
+function ArmoryHtmlSheetFeedEntry($lang, $item, $isLast) {
+    $event = isset($item['event']) && is_array($item['event'])
+        ? $item['event'] : array();
+    $type = ArmoryHtmlCharVal($event, 'type');
+    $class = 'event_' . $type;
+    $attrs = '';
+    if(isset($event['icon']) && $event['icon'] !== ''
+            && $event['icon'] !== null) {
+        $class = 'staticTip itemToolTip';
+        $attrs .= ' style="background-image:url('
+            . 'wow-icons/_images/21x21/'
+            . ArmoryHtmlEsc($event['icon']) . '.png)"';
+        // As on the migrated feed page: the XSL read
+        // character/@characterurl relative to the event, which
+        // never matched, so the middle segment was empty.
+        if(isset($event['slot']) && is_numeric($event['slot'])
+                && $event['slot'] > -1) {
+            $id = 'i=' . ArmoryHtmlCharVal($event, 'id')
+                . '&&s=' . $event['slot'];
+        }
+        else {
+            $id = 'i=' . ArmoryHtmlCharVal($event, 'id');
+        }
+        $attrs .= ' id="' . ArmoryHtmlEsc($id) . '"'
+            . ' href="item-info.xml?i='
+            . ArmoryHtmlEsc(ArmoryHtmlCharVal($event, 'id'))
+            . ' "';
+    }
+    if($type === 'achievement' || $type === 'criteria') {
+        $class = 'staticTip';
+        $tooltip = isset($item['tooltip']) ? $item['tooltip'] : '';
+        $attrs .= ' onmouseover="setTipText('
+            . ArmoryHtmlEsc(json_encode((string)$tooltip,
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))
+            . ');"';
+    }
+    if(isset($event['reldate']) && $event['reldate'] !== ''
+            && $event['reldate'] !== null) {
+        $timestamp = $event['reldate'];
+    }
+    elseif(ArmoryHtmlCharVal($event, 'sort') === 'yesterday') {
+        $timestamp = ArmoryHtmlStr($lang, 'custom-rss',
+            'yesterday');
+    }
+    else {
+        $timestamp = ArmoryHtmlCharVal($event, 'date');
+    }
+    $html = '<div class="feed_entry'
+        . ($isLast ? ' last_entry' : '') . '">' . "\n"
+        . '<table><tr><td class="td_icon">' . "\n"
+        . '<div class="feed_icon"><a class="'
+        . ArmoryHtmlEsc($class) . '"' . $attrs . '>' . "\n"
+        . '<img class="p" src="images/feed_icon_'
+        . ArmoryHtmlEsc($type) . '.png"/>' . "\n"
+        . '</a></div>' . "\n"
+        . '</td><td>' . "\n"
+        // Event descriptions are HTML built by
+        // Characters::GetCharacterFeed(), copied through as
+        // markup by the XSLT and here too.
+        . (isset($item['desc']) ? $item['desc'] : '');
+    if($type === 'loot'
+            && ArmoryHtmlCharVal($event, 'slot') !== '-1'
+            && isset($event['slot'])) {
+        $html .= '&#160;<strong>'
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'custom-rss',
+                'currently_equipped'))
+            . '</strong>';
+    }
+    return $html . ' &#160;<span class="timestamp"> '
+        . ArmoryHtmlEsc($timestamp) . '</span>' . "\n"
+        . '</td></tr></table>' . "\n" . '</div>' . "\n";
+}
+
+/**
+ * Right column (migration step 6): char-profile_stats with the
+ * name/level description, talent specialization links, the
+ * professions/PvP block and the recent-activity mini-feed (first
+ * six events, as the XSL document() feed showed), then the
+ * last-modified line and hidden embed link that followed it.
+ * $right: specs by group, professions, arenaTeams, feed, owned.
+ */
+function ArmoryHtmlSheetRightColumn($lang, $header, $right) {
+    $charUrl = ArmoryHtmlCharVal($header, 'charUrl');
+    $level = ArmoryHtmlCharVal($header, 'level');
+    $desc = ArmoryHtmlPrintfText(
+        ArmoryHtmlStrNode($lang, 'character', 'charLevelStr'),
+        array(1 => $level,
+              2 => ArmoryHtmlCharVal($header, 'race'),
+              3 => ArmoryHtmlCharVal($header, 'class')));
+    $desc = trim(preg_replace('/\s+/', ' ', $desc));
+    $levelPos = $level !== '' ? strpos($desc, $level) : false;
+    if($levelPos === false) {
+        $descHtml = ArmoryHtmlEsc($desc);
+    }
+    else {
+        $descHtml = ArmoryHtmlEsc(substr($desc, 0, $levelPos))
+            . '<span>' . ArmoryHtmlEsc($level) . '</span>'
+            . ArmoryHtmlEsc(substr($desc,
+                $levelPos + strlen($level)));
+    }
+    $specs = isset($right['specs']) && is_array($right['specs'])
+        ? $right['specs'] : array();
+    $html = '<div class="char-profile_stats">'
+        . '<div class="char-profile_stats_int">' . "\n"
+        . '<div class="char-profile_name">' . "\n"
+        . ArmoryHtmlEsc(ArmoryHtmlCharVal($header, 'name')) . ' '
+        . '<span class="desc">' . $descHtml . '</span>' . "\n"
+        . '</div>' . "\n"
+        . '<div class="spec">' . "\n"
+        . '<h4>'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'characterSheet',
+            'armory.character.talent-specialization'))
+        . '</h4>' . "\n"
+        . ArmoryHtmlSheetSpecLink($lang, $header,
+            isset($specs[1]) ? $specs[1] : null, 1)
+        . ArmoryHtmlSheetSpecLink($lang, $header,
+            isset($specs[2]) ? $specs[2] : null, 2)
+        . '</div>' . "\n"
+        . ArmoryHtmlSheetProfessions($lang, $header, $right)
+        . '<div class="character_act">' . "\n"
+        . '<div class="char_feed_title">' . "\n"
+        . '<div class="share_container">' . "\n";
+    if(!empty($right['owned'])) {
+        $html .= '<a target="_blank" alt="facebook" '
+            . 'title="Facebook" '
+            . 'href="http://apps.facebook.com/wow-armory" '
+            . 'onclick="window.open(this.href); return false;" '
+            . 'class="fa fa-2x fa-facebook"></a>' . "\n"
+            . '<a target="_blank" alt="twitter" title="Twitter" '
+            . 'href="http://twitter.com" '
+            . 'onclick="window.open(this.href); return false;" '
+            . 'class="fa fa-2x fa-twitter"></a>' . "\n";
+    }
+    $html .= '<a target="_blank" alt="feed" title="Feed" '
+        . 'href="character-feed.atom?'
+        . ArmoryHtmlEsc($charUrl)
+        . '" onclick="location.href=\'custom-rss.xml?'
+        . ArmoryHtmlEsc($charUrl)
+        . '\'; return false;" class="fa fa-2x fa-feed"></a>'
+        . "\n" . '</div>' . "\n"
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'custom-rss',
+            'recent_act'))
+        . '</div>' . "\n";
+    $feed = isset($right['feed']) && is_array($right['feed'])
+        ? array_slice(array_values($right['feed']), 0, 6)
+        : array();
+    foreach($feed as $index => $item) {
+        if(is_array($item)) {
+            $html .= ArmoryHtmlSheetFeedEntry($lang, $item,
+                $index === count($feed) - 1);
+        }
+    }
+    $html .= '<a class="more_char_act" '
+        . 'href="character-feed.xml?'
+        . ArmoryHtmlEsc($charUrl) . '">'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'custom-rss',
+            'viewfull_feed'))
+        . '</a>' . "\n"
+        . '</div>' . "\n"
+        . '</div></div>' . "\n"
+        . '<div class="last_modified">' . "\n"
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'general',
+            'armory.character.lastModified'))
+        . '&#160; '
+        . ArmoryHtmlEsc(ArmoryHtmlCharVal($header, 'lastModified'))
+        . "\n" . '</div>' . "\n"
+        . '<div class="embedLink" style="display:none"> '
+        . '&lt;iframe src="character-model-embed.xml?'
+        . ArmoryHtmlEsc($charUrl)
+        . '&amp;rhtml=true" scrolling="no" height="588" '
+        . 'width="321" frameborder="0"&gt;&lt;/iframe&gt; </div>'
+        . "\n";
+    return $html;
 }
 
 /** Raw stat value from the sheet stats array, '' when absent. */
