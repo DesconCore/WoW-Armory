@@ -5,7 +5,8 @@
  *
  * Page-by-page migration away from XML/XSLT, last and largest page:
  * step 1 renders the no-character error, step 2 the character
- * tabs/header and step 3 the paperdoll/3D (opt-in preview), the same
+ * tabs/header, step 3 the paperdoll/3D and step 4 the stats
+ * column (opt-in preview), the same
  * markup _layout/character/sheet.xsl produced for
  * characterInfo/@errCode="noCharacter" (dataElement/parchment/list/
  * player-side notab/info-pane around the shared errorSection), inside
@@ -82,9 +83,10 @@ function ArmoryHtmlSheetContentClose() {
 }
 
 /**
- * Sheet header/tabs content (migration steps 2-3): tabs plus the
- * shared character header and, when given, the paperdoll/3D, in
- * the sheet wrappers. Stats/items still render through XML/XSLT on
+ * Sheet header/tabs content (migration steps 2-4): tabs plus the
+ * shared character header and, when given, the paperdoll/3D and
+ * stats column, in the sheet wrappers. Items still render
+ * through XML/XSLT on
  * the normal path; this is shown only by the opt-in preview in
  * character-sheet.php until the body moves here.
  */
@@ -233,12 +235,13 @@ function ArmoryHtmlSheetModel($header, $modelConfig) {
 }
 
 /**
- * Paperdoll/3D block (migration step 3): gear-profile with the
+ * Paperdoll/3D block (migration steps 3-4): gear-profile with the
  * display toggles, health/secondary bars, left/right/bottom gear
- * slots and the 3D center, same markup sheet.xsl produced. The
- * gear list table and stats column move in later steps.
+ * slots, the 3D center and, when given, the stats column
+ * (stats_drop) plus the estimated-stats notice, same markup
+ * sheet.xsl produced. The gear list table moves in a later step.
  * $paperdoll: health, secondBar (type/effective), items by slot,
- * modelConfig.
+ * modelConfig, stats, statsNotice.
  */
 function ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll) {
     $recUrl = str_replace(array('r=', 'cn='), array('pr=', 'pn='),
@@ -255,7 +258,15 @@ function ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll) {
     $secondKey = $type === 'r' ? 'character.rage' : ($type === 'e'
         ? 'character.energy' : ($type === 'p'
         ? 'character.runicpower' : 'character.mana'));
-    $html = '<div id="gear-profile" class="detail_active">' . "\n"
+    $html = '';
+    if(!empty($paperdoll['statsNotice'])) {
+        $html .= '<div style="margin:10px 0;padding:10px 14px;'
+            . 'background:#3a2f14;border:1px solid #8a6d2f;'
+            . 'color:#ffd98a;font-size:13px;line-height:1.5;">'
+            . ArmoryHtmlEsc($paperdoll['statsNotice'])
+            . '</div>' . "\n";
+    }
+    $html .= '<div id="gear-profile" class="detail_active">' . "\n"
         . '<div class="gear_display_option">'
         . '<a class="toggle_gear_list staticTip" href="javascript:;" '
         . 'onmouseover="setTipText(\''
@@ -301,7 +312,14 @@ function ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll) {
     $html .= ArmoryHtmlSheetModel($header,
             isset($paperdoll['modelConfig'])
                 ? $paperdoll['modelConfig'] : null)
-        . '</div>' . "\n" . '</div>' . "\n"
+        . '</div>' . "\n";
+    if(isset($paperdoll['stats']) && is_array($paperdoll['stats'])) {
+        $html .= '<div class="stats_drop">' . "\n"
+            . ArmoryHtmlSheetStats($lang, $header,
+                $paperdoll['stats'])
+            . '</div>' . "\n";
+    }
+    $html .= '</div>' . "\n"
         . '<script>if(getcookie2("armory.cookieGearMode"))'
         . '{ toggle_gear(getcookie2("armory.cookieGearMode")); }'
         . 'if(location.href.indexOf("list=true")>0)'
@@ -309,5 +327,361 @@ function ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll) {
         . 'if(getcookie2("armory.cookieDualTooltip") == 1)'
         . '{ $("#checkboxDualTooltip").attr("checked","checked"); }'
         . '</script>' . "\n";
+    return $html;
+}
+
+/** Raw stat value from the sheet stats array, '' when absent. */
+function ArmoryHtmlSheetStatVal($stats, $group, $stat, $key) {
+    if(isset($stats[$group][$stat]) && is_array($stats[$group][$stat])
+            && isset($stats[$group][$stat][$key])) {
+        return $stats[$group][$stat][$key];
+    }
+    return '';
+}
+
+/** Stat value as a quoted JS string, like the XSL "..." fields. */
+function ArmoryHtmlSheetStatStr($stats, $group, $stat, $key) {
+    return json_encode((string)ArmoryHtmlSheetStatVal($stats, $group,
+        $stat, $key), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS
+        | JSON_HEX_QUOT);
+}
+
+/**
+ * Stat value as a bare JS number, like the XSL unquoted fields.
+ * Missing or non-numeric values become 0 so the preview script
+ * stays valid instead of emitting an empty assignment.
+ */
+function ArmoryHtmlSheetStatNum($stats, $group, $stat, $key) {
+    $value = ArmoryHtmlSheetStatVal($stats, $group, $stat, $key);
+    return is_numeric($value) ? (string)$value : '0';
+}
+
+/**
+ * Stats column (migration step 4): statsDropDownMenu markup and
+ * the stat objects sheet.xsl emitted, same field names/order, so
+ * _js/character/functions.js, the language character-sheet.js and
+ * textObjects.js render the dropdown exactly as on the XML path.
+ * $stats: base/melee/ranged/spell/defenses stat arrays from
+ * GetCharacterStat() plus resistances from
+ * GetCharacterResistances() (petBonus -1, as the XML path wrote).
+ */
+function ArmoryHtmlSheetStats($lang, $header, $stats) {
+    $b = 'base'; $m = 'melee'; $r = 'ranged';
+    $sp = 'spell'; $d = 'defenses';
+    $resist = isset($stats['resistances'])
+        && is_array($stats['resistances']) ? $stats['resistances']
+        : array();
+    $resistStr = function($school) use ($resist) {
+        return json_encode((string)(isset($resist[$school])
+            ? $resist[$school] : ''), JSON_HEX_TAG | JSON_HEX_AMP
+            | JSON_HEX_APOS | JSON_HEX_QUOT);
+    };
+    $html = '<div class="stat_drop_titles">' . "\n"
+        . '<div class="stat_drop_titles_int">' . "\n"
+        . '<a class="stats_page_right" href="javascript:;" '
+        . 'onclick="page_stats(1)"></a>' . "\n"
+        . '<a class="stats_page_left" href="javascript:;" '
+        . 'onclick="page_stats(-1)"></a>' . "\n"
+        . '<div id="displayLeft">'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'characterSheet',
+            'armory.character-sheet.base-stats.display'))
+        . '</div>' . "\n"
+        . '<div id="displayRight"><!--Secondary Stat--></div>'
+        . "\n" . '</div>' . "\n" . '</div>' . "\n"
+        . '<div class="stats_holder">' . "\n"
+        . '<div class="stats1"><div class="character-stats">'
+        . '<div id="replaceStatsLeft"></div></div></div>' . "\n"
+        . '<div class="stats2"><div class="character-stats">'
+        . '<div id="replaceStatsRight"></div></div></div>' . "\n"
+        . '</div>' . "\n"
+        . '<script type="text/javascript" '
+        . 'src="_js/character/functions.js"></script>' . "\n"
+        . '<script type="text/javascript">' . "\n";
+    $objects = array(
+        'strengthObject' => array(
+            array('base', $b, 'strength', 'base', 'str'),
+            array('effective', $b, 'strength', 'effective', 'str'),
+            array('block', $b, 'strength', 'block', 'str'),
+            array('attack', $b, 'strength', 'attack', 'str'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'agilityObject' => array(
+            array('base', $b, 'agility', 'base', 'str'),
+            array('effective', $b, 'agility', 'effective', 'str'),
+            array('critHitPercent', $b, 'agility',
+                'critHitPercent', 'str'),
+            array('attack', $b, 'agility', 'attack', 'str'),
+            array('armor', $b, 'agility', 'armor', 'str'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'staminaObject' => array(
+            array('base', $b, 'stamina', 'base', 'str'),
+            array('effective', $b, 'stamina', 'effective', 'str'),
+            array('health', $b, 'stamina', 'health', 'str'),
+            array('petBonus', $b, 'stamina', 'petBonus', 'str'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'intellectObject' => array(
+            array('base', $b, 'intellect', 'base', 'str'),
+            array('effective', $b, 'intellect', 'effective', 'str'),
+            array('mana', $b, 'intellect', 'mana', 'str'),
+            array('critHitPercent', $b, 'intellect',
+                'critHitPercent', 'str'),
+            array('petBonus', $b, 'intellect', 'petBonus', 'str'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'spiritObject' => array(
+            array('base', $b, 'spirit', 'base', 'str'),
+            array('effective', $b, 'spirit', 'effective', 'str'),
+            array('healthRegen', $b, 'spirit', 'healthRegen', 'str'),
+            array('manaRegen', $b, 'spirit', 'manaRegen', 'str'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'armorObject' => array(
+            array('base', $b, 'armor', 'base', 'str'),
+            array('effective', $b, 'armor', 'effective', 'str'),
+            array('reductionPercent', $b, 'armor', 'percent', 'str'),
+            array('petBonus', $b, 'armor', 'petBonus', 'str'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'meleeMainHandWeaponSkillObject' => array(
+            array('value', $m, 'expertise', 'value', 'str'),
+            array('rating', $m, 'expertise', 'rating', 'str'),
+            array('additional', $m, 'expertise', 'additional',
+                'str'),
+            array('percent', $m, 'expertise', 'percent', 'str')),
+        'meleeOffHandWeaponSkillObject' => array(
+            array('value', $m, 'offHandWeaponSkill', 'value', 'str'),
+            array('rating', $m, 'offHandWeaponSkill', 'rating',
+                'str')),
+        'meleeMainHandDamageObject' => array(
+            array('speed', $m, 'mainHandDamage', 'speed', 'str'),
+            array('min', $m, 'mainHandDamage', 'min', 'str'),
+            array('max', $m, 'mainHandDamage', 'max', 'str'),
+            array('percent', $m, 'mainHandDamage', 'percent', 'str'),
+            array('dps', $m, 'mainHandDamage', 'dps', 'str'),
+            array(null, null, null,
+                'if (this.percent > 0) this.effectiveColor='
+                . '"class=\'mod\'"; else if (this.percent < 0) '
+                . 'this.effectiveColor="class=\'moddown\'";',
+                'line')),
+        'meleeOffHandDamageObject' => array(
+            array('speed', $m, 'offHandDamage', 'speed', 'str'),
+            array('min', $m, 'offHandDamage', 'min', 'str'),
+            array('max', $m, 'offHandDamage', 'max', 'str'),
+            array('percent', $m, 'offHandDamage', 'percent', 'str'),
+            array('dps', $m, 'offHandDamage', 'dps', 'str')),
+        'meleeMainHandSpeedObject' => array(
+            array('value', $m, 'mainHandSpeed', 'value', 'str'),
+            array('hasteRating', $m, 'mainHandSpeed',
+                'hasteRating', 'str'),
+            array('hastePercent', $m, 'mainHandSpeed',
+                'hastePercent', 'str')),
+        'meleeOffHandSpeedObject' => array(
+            array('value', $m, 'offHandSpeed', 'value', 'str'),
+            array('hasteRating', $m, 'offHandSpeed', 'hasteRating',
+                'str'),
+            array('hastePercent', $m, 'offHandSpeed',
+                'hastePercent', 'str')),
+        'meleePowerObject' => array(
+            array('base', $m, 'power', 'base', 'str'),
+            array('effective', $m, 'power', 'effective', 'str'),
+            array('increasedDps', $m, 'power', 'increasedDps',
+                'str'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'meleeHitRatingObject' => array(
+            array('value', $m, 'hitRating', 'value', 'str'),
+            array('increasedHitPercent', $m, 'hitRating',
+                'increasedHitPercent', 'str'),
+            array('armorPenetration', $m, 'hitRating',
+                'penetration', 'str'),
+            array('reducedArmorPercent', $m, 'hitRating',
+                'reducedArmorPercent', 'str')),
+        'meleeCritChanceObject' => array(
+            array('percent', $m, 'critChance', 'percent', 'str'),
+            array('rating', $m, 'critChance', 'rating', 'str'),
+            array('plusPercent', $m, 'critChance', 'plusPercent',
+                'str')),
+        'rangedWeaponSkillObject' => array(
+            array('value', $r, 'weaponSkill', 'value', 'num'),
+            array('rating', $r, 'weaponSkill', 'rating', 'num')),
+        'rangedDamageObject' => array(
+            array('speed', $r, 'damage', 'speed', 'num'),
+            array('min', $r, 'damage', 'min', 'num'),
+            array('max', $r, 'damage', 'max', 'num'),
+            array('dps', $r, 'damage', 'dps', 'num'),
+            array('percent', $r, 'damage', 'percent', 'num'),
+            array(null, null, null,
+                'if (this.percent > 0) this.effectiveColor='
+                . '"class=\'mod\'"; else if (this.percent < 0) '
+                . 'this.effectiveColor="class=\'moddown\'";',
+                'line')),
+        'rangedSpeedObject' => array(
+            array('value', $r, 'speed', 'value', 'num'),
+            array('hasteRating', $r, 'speed', 'hasteRating', 'num'),
+            array('hastePercent', $r, 'speed', 'hastePercent',
+                'num')),
+        'rangedPowerObject' => array(
+            array('base', $r, 'power', 'base', 'num'),
+            array('effective', $r, 'power', 'effective', 'num'),
+            array('increasedDps', $r, 'power', 'increasedDps',
+                'num'),
+            array('petAttack', $r, 'power', 'petAttack', 'num'),
+            array('petSpell', $r, 'power', 'petSpell', 'num'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'rangedHitRatingObject' => array(
+            array('value', $r, 'hitRating', 'value', 'str'),
+            array('increasedHitPercent', $r, 'hitRating',
+                'increasedHitPercent', 'str'),
+            array('armorPenetration', $r, 'hitRating',
+                'penetration', 'str'),
+            array('reducedArmorPercent', $r, 'hitRating',
+                'reducedArmorPercent', 'str')),
+        'rangedCritChanceObject' => array(
+            array('percent', $r, 'critChance', 'percent', 'num'),
+            array('rating', $r, 'critChance', 'rating', 'num'),
+            array('plusPercent', $r, 'critChance', 'plusPercent',
+                'num')),
+        'spellBonusDamageObject' => array(
+            array('holy', $sp, 'bonusDamage', 'holy', 'num'),
+            array('arcane', $sp, 'bonusDamage', 'arcane', 'num'),
+            array('fire', $sp, 'bonusDamage', 'fire', 'num'),
+            array('nature', $sp, 'bonusDamage', 'nature', 'num'),
+            array('frost', $sp, 'bonusDamage', 'frost', 'num'),
+            array('shadow', $sp, 'bonusDamage', 'shadow', 'num'),
+            array('petBonusAttack', $sp, 'bonusDamage', 'attack',
+                'num'),
+            array('petBonusDamage', $sp, 'bonusDamage', 'damage',
+                'num'),
+            array('petBonusFromType', $sp, 'bonusDamage',
+                'fromType', 'str'),
+            array(null, null, null,
+                'this.value=Math.min(this.holy,this.arcane,'
+                . 'this.fire,this.nature,this.frost,this.shadow);',
+                'line')),
+        'spellBonusHealingObject' => array(
+            array('value', $sp, 'bonusHealing', 'value', 'num')),
+        'spellHasteRatingObject' => array(
+            array('value', $sp, 'hasteRating', 'hasteRating', 'num'),
+            array('percent', $sp, 'hasteRating', 'hastePercent',
+                'num')),
+        'spellHitRatingObject' => array(
+            array('value', $sp, 'hitRating', 'value', 'num'),
+            array('increasedHitPercent', $sp, 'hitRating',
+                'increasedHitPercent', 'num'),
+            array('spellPenetration', $sp, 'penetration', 'value',
+                'num')),
+        'spellCritChanceObject' => array(
+            array('rating', $sp, 'critChance', 'rating', 'num'),
+            array('holy', $sp, 'critChance', 'holy', 'num'),
+            array('arcane', $sp, 'critChance', 'arcane', 'num'),
+            array('fire', $sp, 'critChance', 'fire', 'num'),
+            array('nature', $sp, 'critChance', 'nature', 'num'),
+            array('frost', $sp, 'critChance', 'frost', 'num'),
+            array('shadow', $sp, 'critChance', 'shadow', 'num'),
+            array(null, null, null,
+                'this.percent=Math.min(this.holy,this.arcane,'
+                . 'this.fire,this.nature,this.frost,this.shadow);',
+                'line')),
+        'spellPenetrationObject' => array(
+            array('value', $sp, 'penetration', 'value', 'num')),
+        'spellManaRegenObject' => array(
+            array('casting', $sp, 'manaRegen', 'casting', 'num'),
+            array('notCasting', $sp, 'manaRegen', 'notCasting',
+                'num')),
+        'defensesArmorObject' => array(
+            array('base', $d, 'armor', 'base', 'num'),
+            array('effective', $d, 'armor', 'effective', 'num'),
+            array('percent', $d, 'armor', 'percent', 'num'),
+            array('petBonus', $d, 'armor', 'petBonus', 'num'),
+            array('diff', null, null, 'this.effective - this.base',
+                'raw')),
+        'defensesDefenseObject' => array(
+            array('rating', $d, 'defense', 'rating', 'num'),
+            array('plusDefense', $d, 'defense', 'plusDefense',
+                'num'),
+            array('increasePercent', $d, 'defense',
+                'increasePercent', 'num'),
+            array('decreasePercent', $d, 'defense',
+                'decreasePercent', 'num'),
+            array('value', null, null,
+                ArmoryHtmlSheetStatNum($stats, $d, 'defense',
+                    'value') . ' + this.plusDefense', 'raw')),
+        'defensesDodgeObject' => array(
+            array('percent', $d, 'dodge', 'percent', 'num'),
+            array('rating', $d, 'dodge', 'rating', 'num'),
+            array('increasePercent', $d, 'dodge',
+                'increasePercent', 'num')),
+        'defensesParryObject' => array(
+            array('percent', $d, 'parry', 'percent', 'num'),
+            array('rating', $d, 'parry', 'rating', 'num'),
+            array('increasePercent', $d, 'parry',
+                'increasePercent', 'num')),
+        'defensesBlockObject' => array(
+            array('percent', $d, 'block', 'percent', 'num'),
+            array('rating', $d, 'block', 'rating', 'num'),
+            array('increasePercent', $d, 'block',
+                'increasePercent', 'num')),
+        'defensesResilienceObject' => array(
+            array('value', $d, 'resilience', 'value', 'num'),
+            array('hitPercent', $d, 'resilience', 'hitPercent',
+                'num'),
+            array('damagePercent', $d, 'resilience',
+                'damagePercent', 'num')),
+    );
+    foreach($objects as $name => $fields) {
+        $html .= 'function ' . $name . '() {' . "\n";
+        if($name === 'armorObject') {
+            // resistancesObject sits between armor and melee in
+            // the XSL, emitted right after this object below.
+        }
+        foreach($fields as $field) {
+            list($prop, $group, $stat, $key, $kind) = $field;
+            if($kind === 'line') {
+                $html .= $key . "\n";
+            }
+            elseif($kind === 'raw') {
+                $html .= 'this.' . $prop . '=' . $key . ';' . "\n";
+            }
+            elseif($kind === 'num') {
+                $html .= 'this.' . $prop . '='
+                    . ArmoryHtmlSheetStatNum($stats, $group, $stat,
+                        $key) . ';' . "\n";
+            }
+            else {
+                $html .= 'this.' . $prop . '='
+                    . ArmoryHtmlSheetStatStr($stats, $group, $stat,
+                        $key) . ';' . "\n";
+            }
+        }
+        $html .= '}' . "\n";
+        if($name === 'armorObject') {
+            $html .= 'function resistancesObject() {' . "\n"
+                . 'this.arcane=new resistArcaneObject('
+                . $resistStr('arcane') . ', "-1");' . "\n"
+                . 'this.nature=new resistNatureObject('
+                . $resistStr('nature') . ', "-1");' . "\n"
+                . 'this.fire=new resistFireObject('
+                . $resistStr('fire') . ', "-1");' . "\n"
+                . 'this.frost=new resistFrostObject('
+                . $resistStr('frost') . ', "-1");' . "\n"
+                . 'this.shadow=new resistShadowObject('
+                . $resistStr('shadow') . ', "-1");' . "\n"
+                . '}' . "\n";
+        }
+    }
+    $html .= 'var theCharacter = new characterObject();' . "\n"
+        . 'var theCharUrl = '
+        . json_encode((string)ArmoryHtmlCharVal($header, 'charUrl'),
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS
+            | JSON_HEX_QUOT) . ';' . "\n"
+        . '</script>' . "\n"
+        . '<script type="text/javascript" src="_js/_lang/'
+        . ArmoryHtmlEsc($lang)
+        . '/character-sheet.js"></script>' . "\n"
+        . '<script type="text/javascript" '
+        . 'src="_js/character/textObjects.js"></script>' . "\n";
     return $html;
 }

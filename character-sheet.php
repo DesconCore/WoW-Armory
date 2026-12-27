@@ -63,8 +63,9 @@ if(!$isCharacter) {
     ArmoryHtmlShowSheetErrorPage();
 }
 if(isset($_GET['sheetHtml'])) {
-    // HTML migration, steps 2-3 for the sheet: opt-in preview of
-    // the character tabs/header and paperdoll/3D rendered as HTML
+    // HTML migration, steps 2-4 for the sheet: opt-in preview of
+    // the character tabs/header, paperdoll/3D and stats column
+    // rendered as HTML
     // (same markup sheet.xsl produced), so it can be compared with
     // the normal page logged
     // in and out. Without sheetHtml the found character still uses
@@ -96,6 +97,38 @@ if(isset($_GET['sheetHtml'])) {
             $paperdoll_items[$slotid] = $item_info;
         }
     }
+    // Stats column data, same sources the XML path below uses.
+    $sheet_stats = array('base' => array(), 'melee' => array(),
+        'ranged' => array(), 'spell' => array(),
+        'defenses' => array(),
+        'resistances' => $characters->GetCharacterResistances());
+    foreach(array('strength', 'agility', 'stamina', 'intellect',
+            'spirit', 'armor') as $stat) {
+        $sheet_stats['base'][$stat] =
+            $characters->GetCharacterStat($stat);
+    }
+    foreach(array('mainHandDamage', 'offHandDamage',
+            'mainHandSpeed', 'offHandSpeed', 'power', 'hitRating',
+            'critChance', 'expertise') as $stat) {
+        $sheet_stats['melee'][$stat] =
+            $characters->GetCharacterStat($stat);
+    }
+    foreach(array('weaponSkill', 'damage', 'speed', 'power',
+            'hitRating', 'critChance') as $stat) {
+        $sheet_stats['ranged'][$stat] =
+            $characters->GetCharacterStat($stat, 1);
+    }
+    foreach(array('bonusDamage', 'critChance', 'bonusHealing',
+            'hitRating', 'penetration', 'manaRegen',
+            'hasteRating') as $stat) {
+        $sheet_stats['spell'][$stat] =
+            $characters->GetCharacterStat($stat, 2);
+    }
+    foreach(array('armor', 'defense', 'dodge', 'parry', 'block',
+            'resilience') as $stat) {
+        $sheet_stats['defenses'][$stat] =
+            $characters->GetCharacterStat($stat, 1);
+    }
     ArmoryHtmlShowSheetHeaderPage($characters->GetUrlString(),
         $character_element,
         is_array($character_arenateams)
@@ -105,6 +138,16 @@ if(isset($_GET['sheetHtml'])) {
             'secondBar' => $characters->GetSecondBar(),
             'items' => $paperdoll_items,
             'modelConfig' => $characters->GetModelViewerConfig(),
+            'stats' => $sheet_stats,
+            'statsNotice' => $characters->IsStatsMissing()
+                ? 'Character stats are estimated from equipment '
+                . 'because the server has not saved them yet. '
+                . 'Enable PlayerSave.Stats.MinLevel = 1 and '
+                . 'PlayerSave.Stats.SaveOnlyOnLogout = 1 in '
+                . 'worldserver.conf, restart the world server and '
+                . 'log out once with this character to show the '
+                . 'real values.'
+                : null,
         ));
 }
 header('Content-type: text/xml');
