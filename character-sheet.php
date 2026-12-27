@@ -63,9 +63,10 @@ if(!$isCharacter) {
     ArmoryHtmlShowSheetErrorPage();
 }
 if(isset($_GET['sheetHtml'])) {
-    // HTML migration, step 2 for the sheet: opt-in preview of the
-    // character tabs/header rendered as HTML (same markup sheet.xsl
-    // produced), so it can be compared with the normal page logged
+    // HTML migration, steps 2-3 for the sheet: opt-in preview of
+    // the character tabs/header and paperdoll/3D rendered as HTML
+    // (same markup sheet.xsl produced), so it can be compared with
+    // the normal page logged
     // in and out. Without sheetHtml the found character still uses
     // the XML/XSLT path below, unchanged; the preview goes away
     // when the sheet body moves to HTML.
@@ -82,10 +83,29 @@ if(isset($_GET['sheetHtml'])) {
     }
     $arenateams->guid = $characters->GetGUID();
     $character_arenateams = $arenateams->GetCharacterArenaTeamInfo();
+    // Paperdoll/3D data, same sources the XML path below uses.
+    $paperdoll_items = array();
+    foreach(array(INV_HEAD, INV_NECK, INV_SHOULDER, INV_SHIRT,
+            INV_CHEST, INV_BRACERS, INV_LEGS, INV_BOOTS, INV_BELT,
+            INV_GLOVES, INV_RING_1, INV_RING_2, INV_TRINKET_1,
+            INV_TRINKET_2, INV_BACK, INV_MAIN_HAND, INV_OFF_HAND,
+            INV_RANGED_RELIC, INV_TABARD) as $slotid) {
+        $item_info = $characters->GetCharacterItemInfo(
+            array('slotid' => $slotid));
+        if($item_info && is_array($item_info)) {
+            $paperdoll_items[$slotid] = $item_info;
+        }
+    }
     ArmoryHtmlShowSheetHeaderPage($characters->GetUrlString(),
         $character_element,
         is_array($character_arenateams)
-            ? count($character_arenateams) : 0);
+            ? count($character_arenateams) : 0,
+        array(
+            'health' => $characters->GetMaxHealth(),
+            'secondBar' => $characters->GetSecondBar(),
+            'items' => $paperdoll_items,
+            'modelConfig' => $characters->GetModelViewerConfig(),
+        ));
 }
 header('Content-type: text/xml');
 // Get page cache
