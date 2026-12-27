@@ -63,8 +63,9 @@ if(!$isCharacter) {
     ArmoryHtmlShowSheetErrorPage();
 }
 if(isset($_GET['sheetHtml'])) {
-    // HTML migration, steps 2-4 for the sheet: opt-in preview of
-    // the character tabs/header, paperdoll/3D and stats column
+    // HTML migration, steps 2-5 for the sheet: opt-in preview of
+    // the character tabs/header, paperdoll/3D, gear list table
+    // and stats column
     // rendered as HTML
     // (same markup sheet.xsl produced), so it can be compared with
     // the normal page logged

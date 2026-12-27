@@ -5,8 +5,8 @@
  *
  * Page-by-page migration away from XML/XSLT, last and largest page:
  * step 1 renders the no-character error, step 2 the character
- * tabs/header, step 3 the paperdoll/3D and step 4 the stats
- * column (opt-in preview), the same
+ * tabs/header, step 3 the paperdoll/3D, step 4 the stats
+ * column and step 5 the gear list table (opt-in preview), the same
  * markup _layout/character/sheet.xsl produced for
  * characterInfo/@errCode="noCharacter" (dataElement/parchment/list/
  * player-side notab/info-pane around the shared errorSection), inside
@@ -83,7 +83,7 @@ function ArmoryHtmlSheetContentClose() {
 }
 
 /**
- * Sheet header/tabs content (migration steps 2-4): tabs plus the
+ * Sheet header/tabs content (migration steps 2-5): tabs plus the
  * shared character header and, when given, the paperdoll/3D and
  * stats column, in the sheet wrappers. Items still render
  * through XML/XSLT on
@@ -235,11 +235,11 @@ function ArmoryHtmlSheetModel($header, $modelConfig) {
 }
 
 /**
- * Paperdoll/3D block (migration steps 3-4): gear-profile with the
+ * Paperdoll/3D block (migration steps 3-5): gear-profile with the
  * display toggles, health/secondary bars, left/right/bottom gear
- * slots, the 3D center and, when given, the stats column
- * (stats_drop) plus the estimated-stats notice, same markup
- * sheet.xsl produced. The gear list table moves in a later step.
+ * slots, the 3D center, the gear list table and, when given, the
+ * stats column (stats_drop) plus the estimated-stats notice, same
+ * markup sheet.xsl produced.
  * $paperdoll: health, secondBar (type/effective), items by slot,
  * modelConfig, stats, statsNotice.
  */
@@ -312,7 +312,11 @@ function ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll) {
     $html .= ArmoryHtmlSheetModel($header,
             isset($paperdoll['modelConfig'])
                 ? $paperdoll['modelConfig'] : null)
-        . '</div>' . "\n";
+        . '</div>' . "\n"
+        . '<div class="gear_list">' . "\n"
+        . '<div class="gear_list_int">' . "\n"
+        . ArmoryHtmlSheetGearList($lang, $header, $items)
+        . '</div>' . "\n" . '</div>' . "\n";
     if(isset($paperdoll['stats']) && is_array($paperdoll['stats'])) {
         $html .= '<div class="stats_drop">' . "\n"
             . ArmoryHtmlSheetStats($lang, $header,
@@ -328,6 +332,115 @@ function ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll) {
         . '{ $("#checkboxDualTooltip").attr("checked","checked"); }'
         . '</script>' . "\n";
     return $html;
+}
+
+/**
+ * Gear list table (migration step 5): gear_list template of
+ * sheet.xsl -- one row per equipped item in the XML items order
+ * (head..tabard as character-sheet.php built them), icon/name
+ * tooltip links, item level, socketed gem icons and the permanent
+ * enchant icon (item tooltip, or spell tooltip when the enchant
+ * has no item). Empty slots have no row, as on the XML path.
+ */
+function ArmoryHtmlSheetGearList($lang, $header, $items) {
+    $charUrl = ArmoryHtmlCharVal($header, 'charUrl');
+    $html = '<table class="gear_list_table">' . "\n"
+        . '<tr><th><!-- --></th><th class="glist_name">'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'characterSheet',
+            'armory.character.list.name'))
+        . '</th><th>'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'characterSheet',
+            'armory.character.list.lvl'))
+        . '</th><th>'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'characterSheet',
+            'armory.character.list.gems'))
+        . '</th><th>'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'characterSheet',
+            'armory.character.list.ench'))
+        . '</th></tr>' . "\n";
+    foreach(array(0, 1, 2, 3, 4, 8, 6, 7, 5, 9, 10, 11, 12, 13,
+            14, 15, 16, 17, 18) as $slotNum) {
+        if(!isset($items[$slotNum]) || !is_array($items[$slotNum])) {
+            continue;
+        }
+        $item = $items[$slotNum];
+        $id = ArmoryHtmlEsc(ArmoryHtmlCharVal($item, 'id'));
+        $linkId = 'i=' . $id . '&amp;'
+            . ArmoryHtmlEsc($charUrl) . '&amp;s=' . $slotNum;
+        $rarity = ArmoryHtmlEsc(ArmoryHtmlCharVal($item, 'rarity'));
+        $html .= '<tr>' . "\n"
+            . '<td class="glist_icon">'
+            . '<a id="' . $linkId . '" href="item-info.xml?i=' . $id
+            . '" class="staticTip itemToolTip">'
+            . '<img class="stats_rarity' . $rarity
+            . '" src="wow-icons/_images/21x21/'
+            . ArmoryHtmlEsc(ArmoryHtmlCharVal($item, 'icon'))
+            . '.png" /></a></td>' . "\n"
+            . '<td class="glist_name">'
+            . '<a id="' . $linkId . '" href="item-info.xml?i=' . $id
+            . '" class="staticTip itemToolTip">'
+            . '<span class="stats_rarity' . $rarity . '">'
+            . ArmoryHtmlEsc(ArmoryHtmlCharVal($item, 'name'))
+            . '</span></a></td>' . "\n"
+            . '<td class="glist_ilvl">'
+            . ArmoryHtmlEsc(ArmoryHtmlCharVal($item, 'level'))
+            . '</td>' . "\n"
+            . '<td class="glist_gems">';
+        for($i = 0; $i < 3; $i++) {
+            $gemId = ArmoryHtmlCharVal($item, 'gem' . $i . 'Id');
+            if($gemId !== '' && $gemId !== '0') {
+                $html .= '<a class="staticTip itemToolTip" id="i='
+                    . ArmoryHtmlEsc($gemId) . '&amp;'
+                    . ArmoryHtmlEsc($charUrl)
+                    . '" href="item-info.xml?i='
+                    . ArmoryHtmlEsc($gemId) . '">'
+                    . '<img src="wow-icons/_images/21x21/'
+                    . ArmoryHtmlEsc(ArmoryHtmlCharVal($item,
+                        'gemIcon' . $i))
+                    . '.png" /></a> ';
+            }
+        }
+        $html .= '</td>' . "\n" . '<td class="glist_ench">';
+        $enchant = ArmoryHtmlCharVal($item, 'permanentenchant');
+        if($enchant !== '' && $enchant !== '0') {
+            $desc = ArmoryHtmlCharVal($item,
+                'permanentEnchantSpellDesc');
+            if($desc !== '') {
+                $tip = 'setTipText(enchanttip('
+                    . json_encode(ArmoryHtmlCharVal($item,
+                        'permanentEnchantSpellName'),
+                        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS
+                        | JSON_HEX_QUOT)
+                    . ','
+                    . json_encode(str_replace("\n", '*', $desc),
+                        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS
+                        | JSON_HEX_QUOT)
+                    . ','
+                    . json_encode(ArmoryHtmlStr($lang,
+                        'characterSheet',
+                        'armory.character-sheet.spell.display'),
+                        JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS
+                        | JSON_HEX_QUOT)
+                    . '))';
+                $html .= '<a class="staticTip spellEnchant" id="" '
+                    . 'href="javascript:;" onmouseover="'
+                    . ArmoryHtmlEsc($tip) . '">';
+            }
+            else {
+                $enchId = ArmoryHtmlEsc(ArmoryHtmlCharVal($item,
+                    'permanentEnchantItemId'));
+                $html .= '<a class="staticTip itemToolTip" id="i='
+                    . $enchId . '&amp;' . ArmoryHtmlEsc($charUrl)
+                    . '" href="item-info.xml?i=' . $enchId . '">';
+            }
+            $html .= '<img src="wow-icons/_images/21x21/'
+                . ArmoryHtmlEsc(ArmoryHtmlCharVal($item,
+                    'permanentEnchantIcon'))
+                . '.png" /></a> ';
+        }
+        $html .= '</td>' . "\n" . '</tr>' . "\n";
+    }
+    return $html . '</table>' . "\n";
 }
 
 /** Raw stat value from the sheet stats array, '' when absent. */
