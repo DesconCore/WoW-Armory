@@ -29,7 +29,13 @@ if(!@include('includes/armory_loader.php')) {
 $loginError = '';
 $passwordError = '';
 $logout = '';
-if(isset($_POST['accountName']) && !isset($_SESSION['accountId'])) {
+// Sent here from a private guild bank page: show the login form
+// even when already logged in (the account may have no character
+// in that guild), so the player can log in with an account that
+// does. Without this, the session check below would bounce
+// straight back to the bank page and loop.
+$guildBankLogin = isset($_GET['guildBank']);
+if(isset($_POST['accountName']) && (!isset($_SESSION['accountId']) || $guildBankLogin)) {
     $utils->username = $_POST['accountName'];
     $utils->password = $_POST['password'];
     if(!$utils->username && !$utils->password) {
@@ -62,7 +68,7 @@ elseif(isset($_GET['logoff']) && isset($_SESSION['accountId'])) {
     $utils->CloseSession();
     $logout = '1';
 }
-elseif(isset($_SESSION['accountId'])) {
+elseif(isset($_SESSION['accountId']) && !$guildBankLogin) {
     if(isset($_GET['ref'])) {
         header('Location: ' . $_GET['ref']);
         exit;

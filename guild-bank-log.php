@@ -34,16 +34,16 @@ if(!$isGuild) {
     include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
     ArmoryHtmlShowErrorPage();
 }
-// Guild bank pages are private (original Armory behavior):
-// only a logged-in account with a character in this guild
-// may browse Bank Contents / Bank Log.
-if(!isset($_SESSION['accountId'])) {
-    header('Location: login.xml?ref=' . urlencode(sprintf('guild-bank-log.xml?r=%s&gn=%s', Armory::$currentRealmInfo['name'], $guilds->GetGuildName())));
-    exit;
-}
-elseif(!$utils->IsAllowedToGuildBank($guilds->GetGuildID(), Armory::$currentRealmInfo['id'])) {
-    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
-    ArmoryHtmlShowErrorPage();
+// Guild bank pages are private: only a logged-in account with a
+// character in this guild may browse Bank Contents / Bank Log.
+// Anyone else -- logged out, or logged in with no character in
+// this guild (e.g. a player from another guild) -- goes to the
+// login page, with a return link to this bank page. The
+// guildBank flag tells login.php to show the form even when a
+// session already exists (account switch), instead of bouncing
+// straight back here and looping.
+if(!$utils->IsAllowedToGuildBank($guilds->GetGuildID(), Armory::$currentRealmInfo['id'])) {
+    header('Location: login.xml?guildBank=1&ref=' . urlencode(sprintf('guild-bank-log.xml?r=%s&gn=%s', Armory::$currentRealmInfo['name'], $guilds->GetGuildName())));
     exit;
 }
 // Get page cache. The cache id carries an -html suffix so a page
