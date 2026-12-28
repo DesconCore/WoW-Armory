@@ -35,10 +35,18 @@ if(!$isGuild) {
     include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
     ArmoryHtmlShowErrorPage();
 }
-// Guild bank pages are public, like the roster/stats pages:
-// following Bank Contents / Bank Log from a character's guild
-// must not bounce to login or a generic error page just
-// because the visitor is not logged in with a guild member.
+// Guild bank pages are private (original Armory behavior):
+// only a logged-in account with a character in this guild
+// may browse Bank Contents / Bank Log.
+if(!isset($_SESSION['accountId'])) {
+    header('Location: login.xml?ref=' . urlencode(sprintf('guild-bank-contents.xml?r=%s&gn=%s', Armory::$currentRealmInfo['name'], $guilds->GetGuildName())));
+    exit;
+}
+elseif(!$utils->IsAllowedToGuildBank($guilds->GetGuildID(), Armory::$currentRealmInfo['id'])) {
+    include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
+    ArmoryHtmlShowErrorPage();
+    exit;
+}
 // Get page cache. The cache id carries an -html suffix so a page
 // cached as XML by the old XSLT version is never served as HTML.
 $cache_id = null;

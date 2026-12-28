@@ -13,16 +13,16 @@
 		<tab href="guild-info.xml" id="guild" key="armory.tabs.guild">
 			<subTab href="guild-info.xml" id="guildRoster" key="armory.tabs.guildRoster"/>
 			<subTab href="guild-stats.xml" id="guildStats" key="armory.tabs.guildStats"/>
-			<subTab href="guild-bank-contents.xml" id="guildBankContents" key="armory.tabs.guildBankContents"/>
-			<subTab href="guild-bank-log.xml" id="guildBankLog" key="armory.tabs.guildBankLog"/>
+			<subTab href="guild-bank-contents.xml" id="guildBankContents" key="armory.tabs.guildBankContents" login="true"/>
+			<subTab href="guild-bank-log.xml" id="guildBankLog" key="armory.tabs.guildBankLog" login="true"/>
 		</tab>
 	</tabGroup>
 	<tabGroup id="guild">
 		<tab href="guild-info.xml" id="guild" key="armory.tabs.guild">
 			<subTab href="guild-info.xml" id="guildRoster" key="armory.labels.header.guild-roster"/>
 			<subTab href="guild-stats.xml" id="guildStats" key="armory.labels.header.guild-stats"/>
-			<subTab href="guild-bank-contents.xml" id="guildBankContents" key="armory.labels.header.bankcontents"/>
-			<subTab href="guild-bank-log.xml" id="guildBankLog" key="armory.labels.header.banklog"/>
+			<subTab href="guild-bank-contents.xml" id="guildBankContents" key="armory.labels.header.bankcontents" login="true"/>
+			<subTab href="guild-bank-log.xml" id="guildBankLog" key="armory.labels.header.banklog" login="true"/>
 		</tab>
 	</tabGroup>
 	<tabGroup id="arenaTeam">
