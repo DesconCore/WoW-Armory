@@ -79,8 +79,11 @@ function ArmoryHtmlGuildStringOrderText($lang, $orderId, $inserts) {
  */
 function ArmoryHtmlGuildTabs($lang, $subTab, $tabUrl) {
     $lang = ArmoryHtmlValidLang($lang);
-    $html = '<link rel="stylesheet" type="text/css" '
-        . 'href="_css/guild/global.css" />' . "\n";
+    // header.xsl also linked _css/guild/global.css here, but that
+    // file never existed in this repo (the guild tab/header styles
+    // live in _css/int.css), so the link only produced a 404 in
+    // the browser console on every guild page. Dropped.
+    $html = '';
     $doc = ArmoryHtmlLoadXml('_layout/nav/tabs.xml');
     $group = null;
     if($doc) {
