@@ -4,23 +4,20 @@
  * HTML character sheet page.
  *
  * Page-by-page migration away from XML/XSLT, last and largest page:
- * step 1 renders the no-character error, step 2 the character
- * tabs/header, step 3 the paperdoll/3D, step 4 the stats
- * column, step 5 the gear list table, step 6 the right
- * column and step 7 the arena/PvP bonus-stats block plus the
- * top script variables (theClassId, talentsTreeArray, ...)
- * (opt-in preview), the same
- * markup _layout/character/sheet.xsl produced for
- * characterInfo/@errCode="noCharacter" (dataElement/parchment/list/
- * player-side notab/info-pane around the shared errorSection), inside
- * the same interior page shell and with the sheet stylesheet in the
- * head, but without building XML or running an XSLT transform.
+ * this renders the same markup _layout/character/sheet.xsl used to
+ * produce -- the no-character error, character tabs/header, top
+ * script variables (theClassId, talentsTreeArray, ...),
+ * paperdoll/3D, gear list table, stats column, right column and
+ * the arena/PvP bonus-stats block -- inside the same interior page
+ * shell and with the sheet stylesheet in the head, but without
+ * building XML or running an XSLT transform. The entry page keeps
+ * its data logic and hands the same values it used to emit as XML
+ * to the renderer below, reusing ArmoryHtmlCharTabs()/
+ * ArmoryHtmlCharHeader() from character-header.php like the
+ * migrated character sub-pages do.
  *
- * A found character still renders through character-sheet.php's
- * XML/XSLT path, unchanged, unless the sheetHtml preview is asked
- * for; the sheet body moves here in later steps, reusing
- * ArmoryHtmlCharTabs()/ArmoryHtmlCharHeader() from
- * character-header.php like the migrated character sub-pages do.
+ * sheet.xsl itself stays in the repository: _layout/character/
+ * embed.xsl still imports it for the character model embed.
  */
 
 if(!defined('__ARMORY__')) {
@@ -60,7 +57,7 @@ function ArmoryHtmlShowSheetErrorPage() {
  * XSLT produced. The caller adds the character header and sheet
  * body, then ArmoryHtmlSheetContentClose(). $scriptVars is the
  * top script block sheet.xsl emitted inside the list, before
- * the tabs (migration step 7).
+ * the tabs.
  */
 function ArmoryHtmlSheetContentOpen($lang, $tabUrl, $header,
         $numArenaTeams = 0, $scriptVars = '') {
@@ -87,15 +84,12 @@ function ArmoryHtmlSheetContentClose() {
 }
 
 /**
- * Sheet header/tabs content (migration steps 2-7): top script
- * variables, tabs plus the shared character header and, when
- * given, the paperdoll/3D, stats column, right column and the
- * arena/PvP bonus-stats block, in the sheet wrappers. Items
- * still render through XML/XSLT on the normal path; this is
- * shown only by the opt-in preview in character-sheet.php
- * until the body moves here.
+ * Sheet body: top script variables, tabs plus the shared
+ * character header and, when given, the paperdoll/3D, stats
+ * column, right column and the arena/PvP bonus-stats block,
+ * in the sheet wrappers.
  */
-function ArmoryHtmlSheetHeaderContent($lang, $tabUrl, $header,
+function ArmoryHtmlSheetBody($lang, $tabUrl, $header,
         $numArenaTeams = 0, $paperdoll = null) {
     $right = is_array($paperdoll)
         && isset($paperdoll['rightColumn'])
@@ -121,8 +115,8 @@ function ArmoryHtmlSheetHeaderContent($lang, $tabUrl, $header,
         . ArmoryHtmlSheetContentClose();
 }
 
-/** Full sheet header/tabs preview page in the interior shell. */
-function ArmoryHtmlSheetHeaderPage($lang, $tabUrl, $header,
+/** Full sheet page in the interior shell. */
+function ArmoryHtmlSheetPage($lang, $tabUrl, $header,
         $numArenaTeams = 0, $paperdoll = null) {
     $lang = ArmoryHtmlValidLang($lang);
     $headContent = '<link rel="stylesheet" type="text/css" '
@@ -136,17 +130,18 @@ function ArmoryHtmlSheetHeaderPage($lang, $tabUrl, $header,
         . '" />' . "\n";
     return ArmoryHtmlCharPage($lang, 'profile',
         'character-sheet.xml', $header,
-        ArmoryHtmlSheetHeaderContent($lang, $tabUrl, $header,
+        ArmoryHtmlSheetBody($lang, $tabUrl, $header,
             $numArenaTeams, $paperdoll),
         'ri-character-sheet.xml', $headContent);
 }
 
-/** Send the sheet header/tabs preview as HTML and stop. */
-function ArmoryHtmlShowSheetHeaderPage($tabUrl, $header,
-        $numArenaTeams = 0, $paperdoll = null) {
-    ArmoryHtmlCharShow(ArmoryHtmlSheetHeaderPage(
+/** Send the sheet page as HTML and stop. */
+function ArmoryHtmlShowSheetPage($tabUrl, $header,
+        $numArenaTeams = 0, $paperdoll = null,
+        $cacheId = null, $cacheData = null) {
+    ArmoryHtmlCharShow(ArmoryHtmlSheetPage(
         Armory::GetLocale(), $tabUrl, $header, $numArenaTeams,
-        $paperdoll));
+        $paperdoll), $cacheId, $cacheData);
 }
 
 /** One paperdoll gear slot (sheet.xsl gearSlot template). */
@@ -255,7 +250,7 @@ function ArmoryHtmlSheetModel($header, $modelConfig) {
 }
 
 /**
- * Paperdoll/3D block (migration steps 3-6): gear-profile with the
+ * Paperdoll/3D block: gear-profile with the
  * display toggles, health/secondary bars, left/right/bottom gear
  * slots, the 3D center, the gear list table and, when given, the
  * stats column (stats_drop) plus the estimated-stats notice, same
@@ -355,12 +350,12 @@ function ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll) {
 }
 
 /**
- * Gear list table (migration step 5): gear_list template of
- * sheet.xsl -- one row per equipped item in the XML items order
- * (head..tabard as character-sheet.php built them), icon/name
- * tooltip links, item level, socketed gem icons and the permanent
- * enchant icon (item tooltip, or spell tooltip when the enchant
- * has no item). Empty slots have no row, as on the XML path.
+ * Gear list table: gear_list template of sheet.xsl -- one row
+ * per equipped item in the old XML items order (head..tabard as
+ * character-sheet.php builds them), icon/name tooltip links,
+ * item level, socketed gem icons and the permanent enchant icon
+ * (item tooltip, or spell tooltip when the enchant has no item).
+ * Empty slots have no row, as in the XSL.
  */
 function ArmoryHtmlSheetGearList($lang, $header, $items) {
     $charUrl = ArmoryHtmlCharVal($header, 'charUrl');
@@ -504,10 +499,10 @@ function ArmoryHtmlSheetSpecLink($lang, $header, $spec, $group) {
 /**
  * Professions / PvP block of the right column (sheet.xsl prof).
  * The XSL chose PvP info whenever character/@tournamentRealm was
- * empty, and GetHeader() never sets it, so the normal page always
- * shows the PvP block and the professions branch is dead; the
- * preview keeps that exact behaviour and only shows professions
- * if a tournamentRealm value ever appears.
+ * empty, and GetHeader() never sets it, so the page always
+ * shows the PvP block and the professions branch is dead; this
+ * keeps that exact behaviour and only shows professions if a
+ * tournamentRealm value ever appears.
  */
 function ArmoryHtmlSheetProfessions($lang, $header, $right) {
     $html = '<div class="prof">' . "\n";
@@ -697,7 +692,7 @@ function ArmoryHtmlSheetFeedEntry($lang, $item, $isLast) {
 }
 
 /**
- * Right column (migration step 6): char-profile_stats with the
+ * Right column: char-profile_stats with the
  * name/level description, talent specialization links, the
  * professions/PvP block and the recent-activity mini-feed (first
  * six events, as the XSL document() feed showed), then the
@@ -799,14 +794,14 @@ function ArmoryHtmlSheetRightColumn($lang, $header, $right) {
 }
 
 /**
- * Top script variables (migration step 7): the script block
+ * Top script variables: the script block
  * sheet.xsl emitted before the tabs -- theClassId, theRaceId,
  * theClassName, theLevel, theRealmName, theCharName,
  * actTalentSpec and talentsTreeArray for both spec groups,
  * then calcTalentSpecs() and setCharSheetUpgradeMenu() on
  * document ready. _js/character/functions.js reads theLevel
  * at load time and textObjects.js defines calcTalentSpecs(),
- * so the preview needs these exactly like the XML path.
+ * so the page needs these exactly like the XSLT one did.
  * $specs is keyed by group (1/2) as in the right column; a
  * missing group leaves the tree points empty in the array,
  * as the XSL value-of of a missing talentSpec did.
@@ -918,7 +913,7 @@ function ArmoryHtmlSheetArenaTeam($teams, $size) {
  * and the rank badge image, or the faded no-team block. Rank
  * thresholds and the standing text (rank 1-1000 only) follow
  * the XSL comparisons exactly; rank 0 or missing shows the
- * parchment badge with no standing, as on the XML path.
+ * parchment badge with no standing, as in the XSL.
  */
 function ArmoryHtmlSheetArenaBadge($lang, $teams, $size) {
     $label = $size . ArmoryHtmlStr($lang, 'arenaReport', 'versus')
@@ -989,7 +984,7 @@ function ArmoryHtmlSheetArenaBadge($lang, $teams, $size) {
 }
 
 /**
- * Arena/PvP bonus-stats block (migration step 7): the
+ * Arena/PvP bonus-stats block: the
  * bonus-stats deco-frame with pvpAndArenaInfo -- arena
  * header, 2v2/3v3/5v5 badges and the personal-rating list --
  * shown only when the character has at least one arena team,
@@ -1087,8 +1082,8 @@ function ArmoryHtmlSheetStatStr($stats, $group, $stat, $key) {
 
 /**
  * Stat value as a bare JS number, like the XSL unquoted fields.
- * Missing or non-numeric values become 0 so the preview script
- * stays valid instead of emitting an empty assignment.
+ * Missing or non-numeric values become 0 so the script stays
+ * valid instead of emitting an empty assignment.
  */
 function ArmoryHtmlSheetStatNum($stats, $group, $stat, $key) {
     $value = ArmoryHtmlSheetStatVal($stats, $group, $stat, $key);
@@ -1096,13 +1091,13 @@ function ArmoryHtmlSheetStatNum($stats, $group, $stat, $key) {
 }
 
 /**
- * Stats column (migration step 4): statsDropDownMenu markup and
- * the stat objects sheet.xsl emitted, same field names/order, so
+ * Stats column: statsDropDownMenu markup and the stat objects
+ * sheet.xsl emitted, same field names/order, so
  * _js/character/functions.js, the language character-sheet.js and
- * textObjects.js render the dropdown exactly as on the XML path.
+ * textObjects.js render the dropdown exactly as before.
  * $stats: base/melee/ranged/spell/defenses stat arrays from
  * GetCharacterStat() plus resistances from
- * GetCharacterResistances() (petBonus -1, as the XML path wrote).
+ * GetCharacterResistances() (petBonus -1, as the XML wrote).
  */
 function ArmoryHtmlSheetStats($lang, $header, $stats) {
     $b = 'base'; $m = 'melee'; $r = 'ranged';

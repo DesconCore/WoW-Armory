@@ -33,6 +33,10 @@ define('load_itemprototype_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
+// HTML page (migrated from XML/XSLT, same markup and CSS).
+if(!@include('includes/html/character-sheet-page.php')) {
+    die('<b>Fatal error:</b> unable to load system files.');
+}
 if(isset($_GET['n'])) {
     $name = $_GET['n'];
 }
@@ -52,529 +56,154 @@ $isCharacter = $characters->CheckPlayer();
 if($_GET['r'] === false || !$characters->GetRealmName()) {
     $isCharacter = false;
 }
-if(!$isCharacter) {
-    // HTML migration, step 1 for the sheet: the no-character error
-    // renders as HTML (same markup sheet.xsl produced for
-    // errCode="noCharacter") without building XML or running XSLT.
-    // A found character still uses the XML/XSLT path below, unchanged.
-    if(!@include('includes/html/character-sheet-page.php')) {
-        die('<b>Fatal error:</b> unable to load system files.');
-    }
-    ArmoryHtmlShowSheetErrorPage();
-}
-if(isset($_GET['sheetHtml'])) {
-    // HTML migration, steps 2-7 for the sheet: opt-in preview of
-    // the character tabs/header, paperdoll/3D, gear list table,
-    // stats column, right column, arena/PvP bonus-stats block
-    // and top script variables
-    // rendered as HTML
-    // (same markup sheet.xsl produced), so it can be compared with
-    // the normal page logged
-    // in and out. Without sheetHtml the found character still uses
-    // the XML/XSLT path below, unchanged; the preview goes away
-    // when the sheet body moves to HTML.
-    if(!@include('includes/html/character-sheet-page.php')) {
-        die('<b>Fatal error:</b> unable to load system files.');
-    }
-    $character_title = $characters->GetChosenTitleInfo();
-    $character_element = $characters->GetHeader();
-    if(isset($character_element['guildUrl'])) {
-        // Write-raw locales carried &amp; in the XML attribute; the
-        // HTML renderer escapes the plain URL itself.
-        $character_element['guildUrl'] = str_replace('&amp;', '&',
-            $character_element['guildUrl']);
-    }
-    $arenateams->guid = $characters->GetGUID();
-    $character_arenateams = $arenateams->GetCharacterArenaTeamInfo();
-    // Paperdoll/3D data, same sources the XML path below uses.
-    $paperdoll_items = array();
-    foreach(array(INV_HEAD, INV_NECK, INV_SHOULDER, INV_SHIRT,
-            INV_CHEST, INV_BRACERS, INV_LEGS, INV_BOOTS, INV_BELT,
-            INV_GLOVES, INV_RING_1, INV_RING_2, INV_TRINKET_1,
-            INV_TRINKET_2, INV_BACK, INV_MAIN_HAND, INV_OFF_HAND,
-            INV_RANGED_RELIC, INV_TABARD) as $slotid) {
-        $item_info = $characters->GetCharacterItemInfo(
-            array('slotid' => $slotid));
-        if($item_info && is_array($item_info)) {
-            $paperdoll_items[$slotid] = $item_info;
-        }
-    }
-    // Stats column data, same sources the XML path below uses.
-    $sheet_stats = array('base' => array(), 'melee' => array(),
-        'ranged' => array(), 'spell' => array(),
-        'defenses' => array(),
-        'resistances' => $characters->GetCharacterResistances());
-    foreach(array('strength', 'agility', 'stamina', 'intellect',
-            'spirit', 'armor') as $stat) {
-        $sheet_stats['base'][$stat] =
-            $characters->GetCharacterStat($stat);
-    }
-    foreach(array('mainHandDamage', 'offHandDamage',
-            'mainHandSpeed', 'offHandSpeed', 'power', 'hitRating',
-            'critChance', 'expertise') as $stat) {
-        $sheet_stats['melee'][$stat] =
-            $characters->GetCharacterStat($stat);
-    }
-    foreach(array('weaponSkill', 'damage', 'speed', 'power',
-            'hitRating', 'critChance') as $stat) {
-        $sheet_stats['ranged'][$stat] =
-            $characters->GetCharacterStat($stat, 1);
-    }
-    foreach(array('bonusDamage', 'critChance', 'bonusHealing',
-            'hitRating', 'penetration', 'manaRegen',
-            'hasteRating') as $stat) {
-        $sheet_stats['spell'][$stat] =
-            $characters->GetCharacterStat($stat, 2);
-    }
-    foreach(array('armor', 'defense', 'dodge', 'parry', 'block',
-            'resilience') as $stat) {
-        $sheet_stats['defenses'][$stat] =
-            $characters->GetCharacterStat($stat, 1);
-    }
-    // Right column data, same sources the XML path below uses
-    // (talent specs, professions, arena teams) plus the feed and
-    // owned flag the XSL pulled in through document() requests.
-    // LOAD_ALL already loaded the feed data.
-    $sheet_specs = array();
-    $talent_data = $characters->CalculateCharacterTalents();
-    if($talent_data && is_array($talent_data)) {
-        $activeSpec = $characters->GetActiveSpec();
-        $specCount = $characters->GetSpecCount();
-        for($i = 0; $i < $specCount; $i++) {
-            $current_tree = $utils->GetMaxArray(
-                $talent_data['points'][$i]);
-            $sheet_specs[$i + 1] = array(
-                'group' => $i + 1,
-                'icon' => $characters->ReturnTalentTreeIcon(
-                    $current_tree),
-                'prim' => $characters->ReturnTalentTreesNames(
-                    $current_tree),
-                'treeOne' => $talent_data['points'][$i]
-                    [$characters->GetTalentTab(0)],
-                'treeTwo' => $talent_data['points'][$i]
-                    [$characters->GetTalentTab(1)],
-                'treeThree' => $talent_data['points'][$i]
-                    [$characters->GetTalentTab(2)],
-            );
-            if($activeSpec == $i) {
-                $sheet_specs[$i + 1]['active'] = 1;
-            }
-        }
-    }
-    if(!isset($sheet_specs[1])) {
-        $sheet_specs[1] = array(
-            'group' => 1,
-            'icon' => 'ability_seal',
-            'prim' => null,
-            'treeOne' => 0,
-            'treeTwo' => 0,
-            'treeThree' => 0,
-        );
-    }
-    $sheet_feed = $characters->GetCharacterFeed();
-    ArmoryHtmlShowSheetHeaderPage($characters->GetUrlString(),
-        $character_element,
-        is_array($character_arenateams)
-            ? count($character_arenateams) : 0,
-        array(
-            'health' => $characters->GetMaxHealth(),
-            'secondBar' => $characters->GetSecondBar(),
-            'items' => $paperdoll_items,
-            'modelConfig' => $characters->GetModelViewerConfig(),
-            'stats' => $sheet_stats,
-            'rightColumn' => array(
-                'specs' => $sheet_specs,
-                'professions' =>
-                    $characters->GetCharacterProfessions(),
-                'arenaTeams' => $character_arenateams,
-                'feed' => is_array($sheet_feed)
-                    ? $sheet_feed : array(),
-                'owned' => $utils->IsAccountHaveCurrentCharacter(
-                    $characters->GetGUID(),
-                    $characters->GetRealmID()),
-            ),
-            'statsNotice' => $characters->IsStatsMissing()
-                ? 'Character stats are estimated from equipment '
-                . 'because the server has not saved them yet. '
-                . 'Enable PlayerSave.Stats.MinLevel = 1 and '
-                . 'PlayerSave.Stats.SaveOnlyOnLogout = 1 in '
-                . 'worldserver.conf, restart the world server and '
-                . 'log out once with this character to show the '
-                . 'real values.'
-                : null,
-        ));
-}
-header('Content-type: text/xml');
-// Get page cache
-if($isCharacter && Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
-    $cache_id = $utils->GenerateCacheId('character-sheet', $characters->GetName(), $characters->GetRealmName());
-    if($cache_data = $utils->GetCache($cache_id)) {
-        echo $cache_data;
-        echo sprintf('<!-- Restored from cache; id: %s -->', $cache_id);
+$tabUrl = $characters->GetUrlString();
+// Get page cache. The cache id carries an -html suffix so a page
+// cached as XML by the old XSLT version is never served as HTML.
+$cache_id = null;
+$cache_data = null;
+if($isCharacter && Armory::$armoryconfig['useCache'] == true
+    && !isset($_GET['skipCache'])) {
+    $cache_id = $utils->GenerateCacheId('character-sheet-html',
+        $characters->GetName(), $characters->GetRealmName());
+    if($cached_html = $utils->GetCache($cache_id)) {
+        header('Content-Type: text/html; charset=UTF-8');
+        echo $cached_html;
+        echo sprintf('<!-- Restored from cache; id: %s -->',
+            $cache_id);
         exit;
     }
+    $cache_data = $utils->GenerateCacheData(
+        $characters->GetName(), $characters->GetGUID(),
+        'character-sheet');
 }
-// Load XSLT template
-$xml->LoadXSLT('character/sheet.xsl');
-/** Basic info **/
-$achievements = $characters->GetAchievementMgr();
-$arenateams->guid   = $characters->GetGUID();
-$tabUrl = $characters->GetUrlString();
-/** Header **/
-$xml->XMLWriter()->startElement('page');
-$xml->XMLWriter()->writeAttribute('globalSearch', 1);
-$xml->XMLWriter()->writeAttribute('lang', Armory::GetLocale());
-$xml->XMLWriter()->writeAttribute('requestUrl', 'character-sheet.xml');
-$xml->XMLWriter()->startElement('tabInfo');
-$xml->XMLWriter()->writeAttribute('subTab', 'profile');
-$xml->XMLWriter()->writeAttribute('tab', 'character');
-$xml->XMLWriter()->writeAttribute('tabGroup', 'character');
-$xml->XMLWriter()->writeAttribute('tabUrl', $tabUrl);
-$xml->XMLWriter()->endElement(); //tabInfo
+if(!$isCharacter) {
+    ArmoryHtmlShowSheetErrorPage();
+}
 $character_title = $characters->GetChosenTitleInfo();
 $character_element = $characters->GetHeader();
+if(isset($character_element['guildUrl'])) {
+    // Write-raw locales carried &amp; in the XML attribute; the
+    // HTML renderer escapes the plain URL itself.
+    $character_element['guildUrl'] = str_replace('&amp;', '&',
+        $character_element['guildUrl']);
+}
+$arenateams->guid = $characters->GetGUID();
 $character_arenateams = $arenateams->GetCharacterArenaTeamInfo();
-$xml->XMLWriter()->startElement('characterInfo');
-if($utils->IsWriteRaw()) {
-    $xml->XMLWriter()->writeRaw('<character');
-    foreach($character_element as $c_elem_name => $c_elem_value) {
-        if($c_elem_name == 'charUrl') {
-            $xml->XMLWriter()->writeRaw(' ' . $c_elem_name .'="' .htmlspecialchars($c_elem_value).'"');
-        }
-        else {
-            $xml->XMLWriter()->writeRaw(' ' . $c_elem_name .'="' .$c_elem_value.'"');
-        }
+// Paperdoll/3D data.
+$paperdoll_items = array();
+foreach(array(INV_HEAD, INV_NECK, INV_SHOULDER, INV_SHIRT,
+        INV_CHEST, INV_BRACERS, INV_LEGS, INV_BOOTS, INV_BELT,
+        INV_GLOVES, INV_RING_1, INV_RING_2, INV_TRINKET_1,
+        INV_TRINKET_2, INV_BACK, INV_MAIN_HAND, INV_OFF_HAND,
+        INV_RANGED_RELIC, INV_TABARD) as $slotid) {
+    $item_info = $characters->GetCharacterItemInfo(
+        array('slotid' => $slotid));
+    if($item_info && is_array($item_info)) {
+        $paperdoll_items[$slotid] = $item_info;
     }
-    $xml->XMLWriter()->writeRaw('>');
-    if($character_arenateams && is_array($character_arenateams)) {
-        $xml->XMLWriter()->writeRaw('<arenaTeams>'); // close <character> tag before open new
-        foreach($character_arenateams as $arenateam) {
-            $xml->XMLWriter()->writeRaw('<arenaTeam');
-            foreach($arenateam['data'] as $team_key => $team_value) {
-                $xml->XMLWriter()->writeRaw(' ' . $team_key.'="' . htmlspecialchars($team_value).'"');
-            }
-            $xml->XMLWriter()->writeRaw('><emblem');
-            foreach($arenateam['emblem'] as $emblem_key => $emblem_value) {
-                $xml->XMLWriter()->writeRaw(' ' . $emblem_key.'="' . $emblem_value.'"');
-            }
-            $xml->XMLWriter()->writeRaw('><members>');
-            foreach($arenateam['members'] as $member) {
-                $xml->XMLWriter()->writeRaw('<member');
-                foreach($member as $member_key => $member_value) {
-                    $xml->XMLWriter()->writeRaw(' ' . $member_key .'="' . htmlspecialchars($member_value) . '"');
-                }
-                $xml->XMLWriter()->writeRaw('/>'); //member
-            }
-            $xml->XMLWriter()->writeRaw('</members></emblem></arenaTeam>');
-        }
-        $xml->XMLWriter()->writeRaw('</arenaTeams>');
-    }
-    $xml->XMLWriter()->writeRaw('<modelBasePath value="http://eu.media.battle.net.edgesuite.net/"/></character>');
 }
-else {
-    $xml->XMLWriter()->startElement('character');
-    foreach($character_element as $c_elem_name => $c_elem_value) {
-        $xml->XMLWriter()->writeAttribute($c_elem_name, $c_elem_value);
-    }
-    if($character_arenateams && is_array($character_arenateams)) {
-        $xml->XMLWriter()->startElement('arenaTeams');
-        foreach($character_arenateams as $arenateam) {
-            $xml->XMLWriter()->startElement('arenaTeam');
-            foreach($arenateam['data'] as $team_key => $team_value) {
-                $xml->XMLWriter()->writeAttribute($team_key, $team_value);
-            }
-            $xml->XMLWriter()->startElement('emblem');
-            foreach($arenateam['emblem'] as $emblem_key => $emblem_value) {
-                $xml->XMLWriter()->writeAttribute($emblem_key, $emblem_value);
-            }
-            $xml->XMLWriter()->endElement();  //emblem
-            $xml->XMLWriter()->startElement('members');
-            foreach($arenateam['members'] as $member) {
-                $xml->XMLWriter()->startElement('character');
-                foreach($member as $member_key => $member_value) {
-                    $xml->XMLWriter()->writeAttribute($member_key, $member_value);
-                }
-                $xml->XMLWriter()->endElement(); //character
-            }
-            $xml->XMLWriter()->endElement();  //members
-            $xml->XMLWriter()->endElement(); //arenaTeam
-        }
-        $xml->XMLWriter()->endElement(); //arenaTeams
-    }
-    $xml->XMLWriter()->startElement('modelBasePath');
-    $xml->XMLWriter()->writeAttribute('value', 'http://eu.media.battle.net.edgesuite.net/');
-    $xml->XMLWriter()->endElement();  //modelBasePath
-    $xml->XMLWriter()->endElement(); //character
+// Stats column data.
+$sheet_stats = array('base' => array(), 'melee' => array(),
+    'ranged' => array(), 'spell' => array(),
+    'defenses' => array(),
+    'resistances' => $characters->GetCharacterResistances());
+foreach(array('strength', 'agility', 'stamina', 'intellect',
+        'spirit', 'armor') as $stat) {
+    $sheet_stats['base'][$stat] =
+        $characters->GetCharacterStat($stat);
 }
-/** Character tab **/
-$xml->XMLWriter()->startElement('characterTab');
-$xml->XMLWriter()->startElement('talentSpecs');
+foreach(array('mainHandDamage', 'offHandDamage',
+        'mainHandSpeed', 'offHandSpeed', 'power', 'hitRating',
+        'critChance', 'expertise') as $stat) {
+    $sheet_stats['melee'][$stat] =
+        $characters->GetCharacterStat($stat);
+}
+foreach(array('weaponSkill', 'damage', 'speed', 'power',
+        'hitRating', 'critChance') as $stat) {
+    $sheet_stats['ranged'][$stat] =
+        $characters->GetCharacterStat($stat, 1);
+}
+foreach(array('bonusDamage', 'critChance', 'bonusHealing',
+        'hitRating', 'penetration', 'manaRegen',
+        'hasteRating') as $stat) {
+    $sheet_stats['spell'][$stat] =
+        $characters->GetCharacterStat($stat, 2);
+}
+foreach(array('armor', 'defense', 'dodge', 'parry', 'block',
+        'resilience') as $stat) {
+    $sheet_stats['defenses'][$stat] =
+        $characters->GetCharacterStat($stat, 1);
+}
+// Right column data (talent specs, professions, arena teams)
+// plus the feed and owned flag the XSL pulled in through
+// document() requests.
+// LOAD_ALL already loaded the feed data.
+$sheet_specs = array();
 $talent_data = $characters->CalculateCharacterTalents();
-$current_tree = array();
-$activeSpec = $characters->GetActiveSpec();
-$talent_spec = null;
 if($talent_data && is_array($talent_data)) {
+    $activeSpec = $characters->GetActiveSpec();
     $specCount = $characters->GetSpecCount();
     for($i = 0; $i < $specCount; $i++) {
-        $current_tree[$i] = $utils->GetMaxArray($talent_data['points'][$i]);
-        $talent_spec[$i] = array(
-            'group' => $i+1,
-            'icon'  => $characters->ReturnTalentTreeIcon($current_tree[$i]),
-            'prim'  => $characters->ReturnTalentTreesNames($current_tree[$i]),
-            'treeOne' => $talent_data['points'][$i][$characters->GetTalentTab(0)],
-            'treeTwo' => $talent_data['points'][$i][$characters->GetTalentTab(1)],
-            'treeThree' => $talent_data['points'][$i][$characters->GetTalentTab(2)]
+        $current_tree = $utils->GetMaxArray(
+            $talent_data['points'][$i]);
+        $sheet_specs[$i + 1] = array(
+            'group' => $i + 1,
+            'icon' => $characters->ReturnTalentTreeIcon(
+                $current_tree),
+            'prim' => $characters->ReturnTalentTreesNames(
+                $current_tree),
+            'treeOne' => $talent_data['points'][$i]
+                [$characters->GetTalentTab(0)],
+            'treeTwo' => $talent_data['points'][$i]
+                [$characters->GetTalentTab(1)],
+            'treeThree' => $talent_data['points'][$i]
+                [$characters->GetTalentTab(2)],
         );
         if($activeSpec == $i) {
-            $talent_spec[$i]['active'] = 1;
-        }
-    }
-    if(is_array($talent_spec)) {
-        foreach($talent_spec as $m_spec) {
-            if($utils->IsWriteRaw()) {
-                $xml->XMLWriter()->writeRaw('<talentSpec');
-                foreach($m_spec as $spec_key => $spec_value) {
-                    $xml->XMLWriter()->writeRaw(' ' . $spec_key .'="' . $spec_value . '"');
-                }
-                $xml->XMLWriter()->writeRaw('/>');
-            }
-            else {
-                $xml->XMLWriter()->startElement('talentSpec');
-                foreach($m_spec as $spec_key => $spec_value) {
-                    $xml->XMLWriter()->writeAttribute($spec_key, $spec_value);
-                }
-                $xml->XMLWriter()->endElement(); //talentSpec
-            }
+            $sheet_specs[$i + 1]['active'] = 1;
         }
     }
 }
-else {
-    $talent_spec = array(
+if(!isset($sheet_specs[1])) {
+    $sheet_specs[1] = array(
         'group' => 1,
         'icon' => 'ability_seal',
         'prim' => null,
         'treeOne' => 0,
         'treeTwo' => 0,
-        'treeThree' => 0
+        'treeThree' => 0,
     );
-    $xml->XMLWriter()->startElement('talentSpec');
-    foreach($talent_spec as $spec_key => $spec_value) {
-        $xml->XMLWriter()->writeAttribute($spec_key, $spec_value);
-    }
-    $xml->XMLWriter()->endElement(); //talentSpec
 }
-$xml->XMLWriter()->endElement();  //talentSpecs
-/* Character professions */
-$xml->XMLWriter()->startElement('professions');
-$character_professions = $characters->GetCharacterProfessions();
-if($character_professions) {
-    foreach($character_professions as $char_professions) {
-        if($utils->IsWriteRaw()) {
-            $xml->XMLWriter()->writeRaw('<skill ');
-            foreach($char_professions as $profs_elem_name => $profs_elem_value) {
-                $xml->XMLWriter()->writeRaw(' ' . $profs_elem_name . '="' . $profs_elem_value .'"');
-            }
-            $xml->XMLWriter()->writeRaw('/>');
-        }
-        else {
-            $xml->XMLWriter()->startElement('skill');
-            foreach($char_professions as $profs_elem_name => $profs_elem_value) {
-                $xml->XMLWriter()->writeAttribute($profs_elem_name, $profs_elem_value);
-            }
-            $xml->XMLWriter()->endElement(); //skill
-        }
-    }
-}
-$xml->XMLWriter()->endElement(); //professions
-/* Character bars */
-$xml->XMLWriter()->startElement('characterBars');
-$xml->XMLWriter()->startElement('health');
-$xml->XMLWriter()->writeAttribute('effective', $characters->GetMaxHealth());
-$xml->XMLWriter()->endElement(); //health
-$xml->XMLWriter()->startElement('secondBar');
-$second_bar = $characters->GetSecondBar();
-foreach($second_bar as $sb_elem_name => $sb_elem_value) {
-    $xml->XMLWriter()->writeAttribute($sb_elem_name, $sb_elem_value);
-}
-$xml->XMLWriter()->endElement();  //secondbar
-$xml->XMLWriter()->endElement(); //characterBars
-/** Character stats **/
-/* Base stats */
-$xml->XMLWriter()->startElement('baseStats');
-$base_stats = array('strength', 'agility', 'stamina', 'intellect', 'spirit', 'armor');
-foreach($base_stats as $stat) {
-    $xml->XMLWriter()->startElement($stat);
-    $player_stat = $characters->GetCharacterStat($stat);
-    if($player_stat) {
-        foreach($player_stat as $stat_name => $stat_value) {
-            $xml->XMLWriter()->writeAttribute($stat_name, $stat_value);
-        }
-    }
-    $xml->XMLWriter()->endElement(); //<$stat>
-}
-$xml->XMLWriter()->endElement(); //baseStats
-/* Resistance stats */
-$xml->XMLWriter()->startElement('resistances');
-$resistance_stats = array('arcane', 'fire', 'frost', 'holy', 'nature', 'shadow');
-$resistance_values = $characters->GetCharacterResistances();
-foreach($resistance_stats as $stat) {
-    $xml->XMLWriter()->startElement($stat);
-    $xml->XMLWriter()->writeAttribute('petBonus', -1);
-    $xml->XMLWriter()->writeAttribute('value', isset($resistance_values[$stat]) ? $resistance_values[$stat] : 0);
-    $xml->XMLWriter()->endElement();
-}
-$xml->XMLWriter()->endElement(); //resistances
-if($characters->IsStatsMissing()) {
-    // No saved stats yet: tell the visitor these are estimates and
-    // how to get the real values, instead of showing silent zeros.
-    $xml->XMLWriter()->startElement('statsNotice');
-    $xml->XMLWriter()->writeAttribute('value', 'Character stats are estimated from equipment because the server has not saved them yet. Enable PlayerSave.Stats.MinLevel = 1 and PlayerSave.Stats.SaveOnlyOnLogout = 1 in worldserver.conf, restart the world server and log out once with this character to show the real values.');
-    $xml->XMLWriter()->endElement(); //statsNotice
-}
-/* Melee stats */
-$xml->XMLWriter()->startElement('melee');
-$melee_stats = array('mainHandDamage', 'offHandDamage', 'mainHandSpeed', 'offHandSpeed', 'power', 'hitRating', 'critChance', 'expertise');
-foreach($melee_stats as $stat) {
-    $xml->XMLWriter()->startElement($stat);
-    $player_stat = $characters->GetCharacterStat($stat);
-    if($player_stat) {
-        foreach($player_stat as $stat_name => $stat_value) {
-            $xml->XMLWriter()->writeAttribute($stat_name, $stat_value);
-        }
-    }
-    $xml->XMLWriter()->endElement();
-}
-$xml->XMLWriter()->endElement(); //melee
-/* Ranged stats */
-$xml->XMLWriter()->startElement('ranged');
-$ranged_stats = array('weaponSkill', 'damage', 'speed', 'power', 'hitRating', 'critChance');
-foreach($ranged_stats as $stat) {
-    $xml->XMLWriter()->startElement($stat);
-    $player_stat = $characters->GetCharacterStat($stat, 1);
-    if($player_stat) {
-        foreach($player_stat as $stat_name => $stat_value) {
-            $xml->XMLWriter()->writeAttribute($stat_name, $stat_value);
-        }
-    }
-    $xml->XMLWriter()->endElement();
-}
-$xml->XMLWriter()->endElement(); //ranged
-/* Spell stats */
-$xml->XMLWriter()->startElement('spell');
-$spells_stats_tw = array('bonusDamage', 'critChance');
-$bonus_damage = array('arcane', 'fire', 'frost', 'holy', 'nature', 'shadow', 'petBonus');
-$pet_defined = false;
-$pet_closed  = 0;
-foreach($spells_stats_tw as $stat_tw) {
-    $xml->XMLWriter()->startElement($stat_tw);
-    $player_stat_tw = $characters->GetCharacterStat($stat_tw, 2);
-    if($player_stat_tw) {
-        foreach($player_stat_tw as $stat_name_tw => $stat_value_tw) {
-            if($stat_tw == 'critChance') {
-                $xml->XMLWriter()->writeAttribute('rating', $stat_value_tw);
-            }
-            if($stat_tw == 'bonusDamage' && ($stat_name_tw == 'attack' || $stat_name_tw == 'damage' || $stat_name_tw == 'fromType')) {
-                if(!$pet_defined) {
-                    $xml->XMLWriter()->startElement('petBonus');
-                    $pet_defined = true;
-                }
-                $xml->XMLWriter()->writeAttribute($stat_name_tw, $stat_value_tw);
-                $pet_closed++;
-                if($pet_closed == 3) {
-                    $xml->XMLWriter()->endElement();
-                    $pet_closed = 0;
-                }
-            }
-            else {
-                $xml->XMLWriter()->startElement($stat_name_tw);
-                $xml->XMLWriter()->writeAttribute(($stat_tw == 'bonusDamage') ? 'value' : 'percent', $stat_value_tw);
-                $xml->XMLWriter()->endElement();
-            }
-        }
-    }
-    $xml->XMLWriter()->endElement();
-}
-$spells_stats = array('bonusHealing', 'hitRating', 'penetration', 'manaRegen', 'hasteRating');
-foreach($spells_stats as $stat) {
-    $xml->XMLWriter()->startElement($stat);
-    $player_stat = $characters->GetCharacterStat($stat, 2);
-    if($player_stat) {
-        foreach($player_stat as $stat_name => $stat_value) {
-            $xml->XMLWriter()->writeAttribute($stat_name, $stat_value);
-        }
-    }
-    $xml->XMLWriter()->endElement();
-}
-$xml->XMLWriter()->endElement(); //spell
-/* Defence stats */
-$xml->XMLWriter()->startElement('defenses');
-$defense_stats = array('armor', 'defense', 'dodge', 'parry', 'block', 'resilience');
-foreach($defense_stats as $stat) {
-    $xml->XMLWriter()->startElement($stat);
-    $player_stat = $characters->GetCharacterStat($stat, 1);
-    if($player_stat) {
-        foreach($player_stat as $stat_name => $stat_value) {
-            $xml->XMLWriter()->writeAttribute($stat_name, $stat_value);
-        }
-    }
-    $xml->XMLWriter()->endElement();
-}
-$xml->XMLWriter()->endElement(); //defense
-/* 3D character model viewer config (optional, portrait fallback) */
-$model_config = $characters->GetModelViewerConfig();
-if($model_config) {
-    $xml->XMLWriter()->startElement('modelViewer');
-    $xml->XMLWriter()->writeAttribute('config', $model_config);
-    $xml->XMLWriter()->endElement(); //modelViewer
-}
-/** Character items **/
-$xml->XMLWriter()->startElement('items');
-$gear_array = array(
-    array('slot' => 'head', 'slotid'     => INV_HEAD),
-    array('slot' => 'neck', 'slotid'     => INV_NECK),
-    array('slot' => 'shoulder', 'slotid' => INV_SHOULDER),
-    array('slot' => 'shirt', 'slotid'    => INV_SHIRT),
-    array('slot' => 'chest', 'slotid'    => INV_CHEST),
-    array('slot' => 'wrist', 'slotid'    => INV_BRACERS),
-    array('slot' => 'legs', 'slotid'     => INV_LEGS),
-    array('slot' => 'boots', 'slotid'    => INV_BOOTS),
-    array('slot' => 'belt', 'slotid'     => INV_BELT),
-    array('slot' => 'gloves', 'slotid'   => INV_GLOVES),
-    array('slot' => 'ring1', 'slotid'    => INV_RING_1),
-    array('slot' => 'ring2', 'slotid'    => INV_RING_2),
-    array('slot' => 'trinket1', 'slotid' => INV_TRINKET_1),
-    array('slot' => 'trinket2', 'slotid' => INV_TRINKET_2),
-    array('slot' => 'back', 'slotid'     => INV_BACK),
-    array('slot' => 'mainhand', 'slotid' => INV_MAIN_HAND),
-    array('slot' => 'offhand', 'slotid'  => INV_OFF_HAND),
-    array('slot' => 'relic', 'slotid'    => INV_RANGED_RELIC),
-    array('slot' => 'tabard', 'slotid'   => INV_TABARD),
-);
-foreach($gear_array as $gear) {
-    $item_info = $characters->GetCharacterItemInfo($gear);
-    if($item_info && is_array($item_info)) {
-        $xml->XMLWriter()->startElement('item');
-        foreach($item_info as $iteminfo_key => $iteminfo_value) {
-            if (is_array($iteminfo_value))
-                continue;
-
-            $xml->XMLWriter()->writeAttribute($iteminfo_key, $iteminfo_value);
-        }
-        $xml->XMLWriter()->endElement(); //item
-    }
-}
-$xml->XMLWriter()->endElement();  //items
-$xml->XMLWriter()->endElement(); //characterTab
-$xml->XMLWriter()->startElement('summary');
-$xml->XMLWriter()->endElement();   //summary
-$xml->XMLWriter()->endElement();  //characterInfo
-$xml->XMLWriter()->endElement(); //page
-$xml_cache_data = $xml->StopXML();
-echo $xml_cache_data;
-if(Armory::$armoryconfig['useCache'] == true && !isset($_GET['skipCache'])) {
-    // Write cache to file
-    $cache_data = $utils->GenerateCacheData($characters->GetName(), $characters->GetGUID(), 'character-sheet');
-    $cache_handler = $utils->WriteCache($cache_id, $cache_data, $xml_cache_data);
-}
-exit;
+$sheet_feed = $characters->GetCharacterFeed();
+ArmoryHtmlShowSheetPage($tabUrl,
+    $character_element,
+    is_array($character_arenateams)
+        ? count($character_arenateams) : 0,
+    array(
+        'health' => $characters->GetMaxHealth(),
+        'secondBar' => $characters->GetSecondBar(),
+        'items' => $paperdoll_items,
+        'modelConfig' => $characters->GetModelViewerConfig(),
+        'stats' => $sheet_stats,
+        'rightColumn' => array(
+            'specs' => $sheet_specs,
+            'professions' =>
+                $characters->GetCharacterProfessions(),
+            'arenaTeams' => $character_arenateams,
+            'feed' => is_array($sheet_feed)
+                ? $sheet_feed : array(),
+            'owned' => $utils->IsAccountHaveCurrentCharacter(
+                $characters->GetGUID(),
+                $characters->GetRealmID()),
+        ),
+        'statsNotice' => $characters->IsStatsMissing()
+            ? 'Character stats are estimated from equipment '
+            . 'because the server has not saved them yet. '
+            . 'Enable PlayerSave.Stats.MinLevel = 1 and '
+            . 'PlayerSave.Stats.SaveOnlyOnLogout = 1 in '
+            . 'worldserver.conf, restart the world server and '
+            . 'log out once with this character to show the '
+            . 'real values.'
+            : null,
+    ), $cache_id, $cache_data);
 ?>
