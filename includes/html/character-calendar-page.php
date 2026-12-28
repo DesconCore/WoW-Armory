@@ -314,8 +314,7 @@ function ArmoryHtmlCalendarContent($lang, $tabUrl, $header) {
     
     <div id="calendar-loading-target">
 			
-			<a class="staticTip" id="calendar-feed-container" style="text-decoration:none;" onmouseover="setTipText('<?php echo ArmoryHtmlEsc(ArmoryHtmlStr($lang, array('calendar', 'feed'), 'subscribeMessage')); ?>');">
-				href="calendar-feed.xml?cn=<?php echo ArmoryHtmlEsc($name); ?>&amp;r=<?php echo ArmoryHtmlEsc($realm); ?>" 
+			<a class="staticTip" id="calendar-feed-container" style="text-decoration:none;" href="calendar-feed.xml?cn=<?php echo ArmoryHtmlEsc($name); ?>&amp;r=<?php echo ArmoryHtmlEsc($realm); ?>" onmouseover="setTipText('<?php echo ArmoryHtmlEsc(ArmoryHtmlStr($lang, array('calendar', 'feed'), 'subscribeMessage')); ?>');">
 				<div class="calendar-button"><div>
 					
 				</div></div>
