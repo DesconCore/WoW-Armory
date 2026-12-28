@@ -203,15 +203,17 @@ function ArmoryHtmlGuildEmblemColor($palette, $index) {
 function ArmoryHtmlGuildEmblemLayer($cell, $color) {
     $col = $cell % 13;
     $row = (int)($cell / 13);
-    // Rendered at 185x200 (the old 230x200 Flash box, tabard
-    // centered), so the 1924x2400 sprite scales by 1.25.
+    // Rendered at the artwork's native 148x160, centered in the
+    // old 230x200 Flash box (41px sides, 20px top/bottom), so the
+    // tabard aligns with the header banner instead of filling
+    // the whole box and hanging over the content below.
     $mask = 'url(images/tabard_images/emblem-sprite.png)';
-    $pos = (-$col * 185) . 'px ' . (-$row * 200) . 'px';
-    return '<div style="position:absolute;left:22px;top:0;width:185px;'
-        . 'height:200px;background-color:' . $color . ';'
-        . '-webkit-mask-image:' . $mask . ';-webkit-mask-size:2405px 3000px;'
+    $pos = (-$col * 148) . 'px ' . (-$row * 160) . 'px';
+    return '<div style="position:absolute;left:41px;top:20px;width:148px;'
+        . 'height:160px;background-color:' . $color . ';'
+        . '-webkit-mask-image:' . $mask . ';-webkit-mask-size:1924px 2400px;'
         . '-webkit-mask-position:' . $pos . ';-webkit-mask-repeat:no-repeat;'
-        . 'mask-image:' . $mask . ';mask-size:2405px 3000px;'
+        . 'mask-image:' . $mask . ';mask-size:1924px 2400px;'
         . 'mask-position:' . $pos . ';mask-repeat:no-repeat;"></div>' . "\n";
 }
 
