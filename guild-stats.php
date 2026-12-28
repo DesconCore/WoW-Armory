@@ -29,7 +29,7 @@ define('load_achievements_class', true);
 if(!@include('includes/armory_loader.php')) {
     die('<b>Fatal error:</b> unable to load system files.');
 }
-$isGuild = $guilds->InitGuild($_GET['gn'], Armory::$currentRealmInfo['type']);
+$isGuild = $guilds->InitGuild(isset($_GET['gn']) ? $_GET['gn'] : '', Armory::$currentRealmInfo['type']);
 if(!$isGuild) {
     include_once(__ARMORYDIRECTORY__ . '/includes/html/error-page.php');
     ArmoryHtmlShowErrorPage();
