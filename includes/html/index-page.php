@@ -286,14 +286,6 @@ function ArmoryHtmlIndexPage($lang, $news) {
         . '<script type="text/javascript" src="_js/armory.js"></script>'
         . "\n"
         . '<script type="text/javascript">' . "\n"
-        . 'if(Browser.iphone && Number(getcookie2("mobIntPageVisits")) < 3'
-        . ' && getcookie2("hasSeenMobInt") == ""){' . "\n"
-        . 'setcookie("mobIntPageOrigin",window.location.href,"session");'
-        . "\n"
-        . 'window.location.href = "mobile-armory-splash.xml";' . "\n"
-        . '}' . "\n"
-        . '</script>' . "\n"
-        . '<script type="text/javascript">' . "\n"
         . 'if($.browser.msie){' . "\n"
         . 'if($.browser.version == "8.0") addStylesheet(\'_css/browser/ie8.css\');'
         . "\n"
