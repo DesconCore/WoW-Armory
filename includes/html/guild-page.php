@@ -1316,7 +1316,10 @@ function ArmoryHtmlGuildBankContentsContent($lang, $header, $emblem,
         . ArmoryHtmlGuildHeader($lang, $header, $emblem)
         . ArmoryHtmlGuildMessages($lang, $guildInfo);
     if(!count($items)) {
-        $html .= ArmoryHtmlGuildBankEmpty($lang, 'errortitle')
+        // An empty bank is not an error: bank-contents.xsl showed
+        // 'errortitle' (Information Temporarily Unavailable) here,
+        // which reads as a broken page. Use the empty-bank string.
+        $html .= ArmoryHtmlGuildBankEmpty($lang, 'empty.content')
             . ArmoryHtmlGuildContentClose();
         return $html;
     }
@@ -1600,8 +1603,11 @@ function ArmoryHtmlGuildBankLogContent($lang, $header, $emblem,
         . 'onchange="runBankLogFilters();">' . "\n"
         . '<option value="-1">' . ArmoryHtmlEsc($all) . '</option>' . "\n";
     foreach($ranks as $rank) {
+        // The log rows carry the rank id in their hidden span, so
+        // the filter option value must be the id, not the name
+        // (bank-log.xsl used the name and the filter never matched).
         $html .= '<option value="'
-            . ArmoryHtmlEsc(ArmoryHtmlGuildVal($rank, 'name')) . '">'
+            . ArmoryHtmlEsc(ArmoryHtmlGuildVal($rank, 'id')) . '">'
             . ArmoryHtmlEsc(ArmoryHtmlGuildVal($rank, 'name'))
             . '</option>' . "\n";
     }

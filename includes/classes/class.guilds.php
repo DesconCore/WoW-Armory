@@ -297,6 +297,11 @@ Class Guilds {
             return false;
         }
         $tabs = Armory::$cDB->select("SELECT `TabId` AS `id`, `TabName` AS `name`, LOWER(`TabIcon`) AS `icon` FROM `guild_bank_tab` WHERE `guildid`=%d", $this->guildId);
+        if(!is_array($tabs)) {
+            // No tabs purchased (or query failed): an empty bank,
+            // not a fatal count(false) on PHP 8.
+            return array();
+        }
         $count_tabs = count($tabs);
         for($i = 0; $i < $count_tabs; $i++) {
             $tabs[$i]['viewable'] = 'true';
@@ -327,7 +332,11 @@ Class Guilds {
             Armory::Log()->writeError('%s : guildId not defined', __METHOD__);
             return false;
         }
-        $items_list = Armory::$cDB->select("SELECT (SELECT `itemEntry` FROM `item_instance` WHERE `guid` = item_guid) AS `id`, `item_guid` AS `seed`, `SlotId` AS `slot`, `TabId` AS `bag` FROM `guild_bank_item` WHERE `guildid`=%d", $this->guildId);        $count_items = count($items_list);
+        $items_list = Armory::$cDB->select("SELECT (SELECT `itemEntry` FROM `item_instance` WHERE `guid` = item_guid) AS `id`, `item_guid` AS `seed`, `SlotId` AS `slot`, `TabId` AS `bag` FROM `guild_bank_item` WHERE `guildid`=%d", $this->guildId);
+        if(!is_array($items_list)) {
+            return array();
+        }
+        $count_items = count($items_list);
         for($i = 0; $i < $count_items; $i++) {
             $item_data = Armory::$wDB->selectRow("SELECT `RandomProperty`, `RandomSuffix` FROM `item_template` WHERE `entry` = %d LIMIT 1", $items_list[$i]['id']);
             $tmp_durability = Items::GetItemDurabilityByItemGuid($items_list[$i]['seed'], $this->m_server);
@@ -346,8 +355,8 @@ Class Guilds {
             $items_list[$i]['randomPropertiesId'] = Items::GetRandomPropertiesData($items_list[$i]['id'], 0, $items_list[$i]['seed'], true, $this->m_server, null, $item_data);
             $tmp_classinfo = Items::GetItemSubTypeInfo($items_list[$i]['id']);
             $items_list[$i]['subtype'] = null;
-            $items_list[$i]['subtypeLoc'] = $tmp_classinfo['subclass_name'];
-            $items_list[$i]['type'] = $tmp_classinfo['key'];
+            $items_list[$i]['subtypeLoc'] = is_array($tmp_classinfo) && isset($tmp_classinfo['subclass_name']) ? $tmp_classinfo['subclass_name'] : '';
+            $items_list[$i]['type'] = is_array($tmp_classinfo) && isset($tmp_classinfo['key']) ? $tmp_classinfo['key'] : '';
             $items_list[$i]['slot']++;
         }
         return $items_list;
@@ -372,6 +381,9 @@ Class Guilds {
 		FROM `guild_bank_eventlog` AS `guild_bank_eventlog`
 		LEFT JOIN `guild_member` AS `guild_member` ON `guild_member`.`guid`=`guild_bank_eventlog`.`PlayerGuid` AND `guild_member`.`guildid`=%d
 		WHERE `guild_bank_eventlog`.`guildid`=%d ORDER BY `ts` DESC LIMIT 500;", $this->guildId, $this->guildId, $this->guildId);
+		if(!is_array($log_list)) {
+			return array();
+		}
 		$count_logs = count($log_list);
 		for($i = 0; $i < $count_logs; $i++) {
 			$log_list[$i]['ts'] = date('Y-m-d H:i:s', $log_list[$i]['ts']);

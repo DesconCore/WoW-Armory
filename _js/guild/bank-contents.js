@@ -8,9 +8,16 @@ function initGuildBankContents(txtShowGuildInfo, txtHideGuildInfo, noSearchResul
 	
 	noSearchResults = noSearchResultsTxt; 
 	
-	var sorterObj = $("#bankContentsTable").tablesorter().tablesorterPager({container: $("#pager")});
-	unfilteredTable = new Object(sorterObj[0]);	
-	unfilteredTableRows = unfilteredTable.config.rowsCopy;
+	// Empty bank/log pages render no table at all; running
+	// tablesorter on the missing table threw and killed the
+	// rest of the init (guild info toggler, filters).
+	if($("#bankContentsTable").length){
+		var sorterObj = $("#bankContentsTable").tablesorter().tablesorterPager({container: $("#pager")});
+		unfilteredTable = new Object(sorterObj[0]);
+		unfilteredTableRows = unfilteredTable.config.rowsCopy;
+	}else{
+		unfilteredTableRows = [];
+	}
 	
 	//replace breaks in info
 	guildInfoCont = $("#guildInfoContainer");

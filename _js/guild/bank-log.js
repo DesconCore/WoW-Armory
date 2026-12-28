@@ -8,9 +8,16 @@ function initGuildBankLog(txtShowGuildInfo, txtHideGuildInfo, noSearchResultsTxt
 	
 	noSearchResults = noSearchResultsTxt; 
 	
-	var sorterObj = $("#bankLogTable").tablesorter().tablesorterPager({container: $("#pager")});
-	unfilteredTable = new Object(sorterObj[0]);	
-	unfilteredTableRows = unfilteredTable.config.rowsCopy;
+	// Empty bank/log pages render no table at all; running
+	// tablesorter on the missing table threw and killed the
+	// rest of the init (guild info toggler, filters).
+	if($("#bankLogTable").length){
+		var sorterObj = $("#bankLogTable").tablesorter().tablesorterPager({container: $("#pager")});
+		unfilteredTable = new Object(sorterObj[0]);
+		unfilteredTableRows = unfilteredTable.config.rowsCopy;
+	}else{
+		unfilteredTableRows = [];
+	}
 	
 	//replace breaks in info
 	guildInfoCont = $("#guildInfoContainer");
@@ -152,7 +159,7 @@ function runBankLogFilters(){
 		newRows = [$(oneRow)];
 	}
 
-	$("#bankContentsTable").trigger("update");	
+	$("#bankLogTable").trigger("update");	
 	$.tablesorterPager.appender(unfilteredTable,newRows,tempTbody);
 	
 	bindToolTips();
