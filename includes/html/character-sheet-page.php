@@ -6,8 +6,10 @@
  * Page-by-page migration away from XML/XSLT, last and largest page:
  * step 1 renders the no-character error, step 2 the character
  * tabs/header, step 3 the paperdoll/3D, step 4 the stats
- * column, step 5 the gear list table and step 6 the right
- * column (opt-in preview), the same
+ * column, step 5 the gear list table, step 6 the right
+ * column and step 7 the arena/PvP bonus-stats block plus the
+ * top script variables (theClassId, talentsTreeArray, ...)
+ * (opt-in preview), the same
  * markup _layout/character/sheet.xsl produced for
  * characterInfo/@errCode="noCharacter" (dataElement/parchment/list/
  * player-side notab/info-pane around the shared errorSection), inside
@@ -56,16 +58,17 @@ function ArmoryHtmlShowSheetErrorPage() {
  * branch): same dataElement/parchment/list wrappers, character
  * tabs, full-list/info-pane and profile-wrapper char_sheet the
  * XSLT produced. The caller adds the character header and sheet
- * body, then ArmoryHtmlSheetContentClose(). The sheet script
- * variables (theClassId, talentsTreeArray, ...) stay with the
- * body migration step.
+ * body, then ArmoryHtmlSheetContentClose(). $scriptVars is the
+ * top script block sheet.xsl emitted inside the list, before
+ * the tabs (migration step 7).
  */
 function ArmoryHtmlSheetContentOpen($lang, $tabUrl, $header,
-        $numArenaTeams = 0) {
+        $numArenaTeams = 0, $scriptVars = '') {
     return '<div id="dataElement">' . "\n"
         . '<div class="parchment-top">' . "\n"
         . '<div class="parchment-content">' . "\n"
         . '<div class="list">' . "\n"
+        . $scriptVars
         . ArmoryHtmlCharTabs($lang, 'profile', $tabUrl,
             ArmoryHtmlCharVal($header, 'guildName'), $numArenaTeams)
         . '<div class="full-list">' . "\n"
@@ -84,26 +87,36 @@ function ArmoryHtmlSheetContentClose() {
 }
 
 /**
- * Sheet header/tabs content (migration steps 2-6): tabs plus the
- * shared character header and, when given, the paperdoll/3D,
- * stats column and right column, in the sheet wrappers. Items still render
- * through XML/XSLT on
- * the normal path; this is shown only by the opt-in preview in
- * character-sheet.php until the body moves here.
+ * Sheet header/tabs content (migration steps 2-7): top script
+ * variables, tabs plus the shared character header and, when
+ * given, the paperdoll/3D, stats column, right column and the
+ * arena/PvP bonus-stats block, in the sheet wrappers. Items
+ * still render through XML/XSLT on the normal path; this is
+ * shown only by the opt-in preview in character-sheet.php
+ * until the body moves here.
  */
 function ArmoryHtmlSheetHeaderContent($lang, $tabUrl, $header,
         $numArenaTeams = 0, $paperdoll = null) {
+    $right = is_array($paperdoll)
+        && isset($paperdoll['rightColumn'])
+        && is_array($paperdoll['rightColumn'])
+        ? $paperdoll['rightColumn'] : null;
     return ArmoryHtmlSheetContentOpen($lang, $tabUrl, $header,
-            $numArenaTeams)
+            $numArenaTeams,
+            $right ? ArmoryHtmlSheetScriptVars($lang, $header,
+                isset($right['specs']) && is_array($right['specs'])
+                    ? $right['specs'] : array()) : '')
         . ArmoryHtmlCharHeader($lang, $header)
         . (is_array($paperdoll)
             ? ArmoryHtmlSheetPaperdoll($lang, $header, $paperdoll)
             : '')
-        . (is_array($paperdoll)
-            && isset($paperdoll['rightColumn'])
-            && is_array($paperdoll['rightColumn'])
-            ? ArmoryHtmlSheetRightColumn($lang, $header,
-                $paperdoll['rightColumn'])
+        . ($right
+            ? ArmoryHtmlSheetRightColumn($lang, $header, $right)
+            : '')
+        . ($right
+            ? ArmoryHtmlSheetBonusStats($lang, $header,
+                isset($right['arenaTeams'])
+                    ? $right['arenaTeams'] : null)
             : '')
         . ArmoryHtmlSheetContentClose();
 }
@@ -783,6 +796,277 @@ function ArmoryHtmlSheetRightColumn($lang, $header, $right) {
         . 'width="321" frameborder="0"&gt;&lt;/iframe&gt; </div>'
         . "\n";
     return $html;
+}
+
+/**
+ * Top script variables (migration step 7): the script block
+ * sheet.xsl emitted before the tabs -- theClassId, theRaceId,
+ * theClassName, theLevel, theRealmName, theCharName,
+ * actTalentSpec and talentsTreeArray for both spec groups,
+ * then calcTalentSpecs() and setCharSheetUpgradeMenu() on
+ * document ready. _js/character/functions.js reads theLevel
+ * at load time and textObjects.js defines calcTalentSpecs(),
+ * so the preview needs these exactly like the XML path.
+ * $specs is keyed by group (1/2) as in the right column; a
+ * missing group leaves the tree points empty in the array,
+ * as the XSL value-of of a missing talentSpec did.
+ */
+function ArmoryHtmlSheetScriptVars($lang, $header, $specs) {
+    $classId = (int)ArmoryHtmlCharVal($header, 'classId');
+    $actSpec = '';
+    foreach($specs as $spec) {
+        if(is_array($spec)
+                && ArmoryHtmlCharVal($spec, 'active') === '1') {
+            $actSpec = ArmoryHtmlCharVal($spec, 'prim');
+            break;
+        }
+    }
+    $jsStr = function($value) {
+        return json_encode((string)$value,
+            JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS
+            | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+    };
+    $html = '<script type="text/javascript">' . "\n"
+        . 'var theClassId = ' . $classId . ';' . "\n"
+        . 'var theRaceId = '
+        . (int)ArmoryHtmlCharVal($header, 'raceId') . ';' . "\n"
+        . 'var theClassName = '
+        . $jsStr(ArmoryHtmlCharVal($header, 'class')) . ';' . "\n"
+        . 'var theLevel = '
+        . (int)ArmoryHtmlCharVal($header, 'level') . ';' . "\n"
+        . 'var theRealmName = '
+        . $jsStr(ArmoryHtmlCharVal($header, 'realm')) . ';' . "\n"
+        . 'var theCharName = '
+        . $jsStr(ArmoryHtmlCharVal($header, 'name')) . ';' . "\n"
+        . 'var actTalentSpec = ' . $jsStr($actSpec) . "\n"
+        . 'var talentsTreeArray = new Array;' . "\n"
+        . '$(document).ready(function(){' . "\n";
+    $treeKeys = array('treeOne' => 'one', 'treeTwo' => 'two',
+        'treeThree' => 'three');
+    foreach(array(1, 2) as $group) {
+        $html .= 'talentsTreeArray["group' . $group . '"] = [];'
+            . "\n";
+    }
+    foreach(array(1, 2) as $group) {
+        $spec = isset($specs[$group]) && is_array($specs[$group])
+            ? $specs[$group] : null;
+        $index = 0;
+        foreach($treeKeys as $key => $suffix) {
+            $points = $spec
+                ? (string)(int)ArmoryHtmlCharVal($spec, $key) : '';
+            $html .= 'talentsTreeArray["group' . $group . '"]['
+                . $index . '] = [' . ($index + 1) . ', '
+                . $points . ', '
+                . $jsStr(ArmoryHtmlStr($lang, 'talents',
+                    'armory.class' . $classId
+                    . '.talents.tree.' . $suffix))
+                . '];' . "\n";
+            $index++;
+        }
+    }
+    return $html . 'calcTalentSpecs();' . "\n"
+        . 'setCharSheetUpgradeMenu();' . "\n"
+        . '});' . "\n"
+        . '//"' . "\n"
+        . '</script>' . "\n";
+}
+
+/** Ordinal suffix (template-common.xsl positionSuffix). */
+function ArmoryHtmlSheetPositionSuffix($lang, $pos) {
+    $pos = is_numeric($pos) ? (float)$pos : 0;
+    if($pos == 1) {
+        $id = 'armory.arena-ladder-data.1st';
+    }
+    elseif(fmod($pos, 10) > 3 || fmod($pos, 10) == 0
+        || (fmod($pos, 100) >= 11 && fmod($pos, 100) <= 13)) {
+        $id = 'armory.arena-ladder-data.th';
+    }
+    elseif(fmod($pos, 10) == 1) {
+        $id = 'armory.arena-ladder-data.st';
+    }
+    elseif(fmod($pos, 10) == 2) {
+        $id = 'armory.arena-ladder-data.nd';
+    }
+    elseif(fmod($pos, 10) == 3) {
+        $id = 'armory.arena-ladder-data.rd';
+    }
+    else {
+        $id = 'armory.arena-ladder-data.th';
+    }
+    return ArmoryHtmlStr($lang, array('arena', 'arenaLadderData'),
+        $id);
+}
+
+/** First arena team of one size, null when there is none. */
+function ArmoryHtmlSheetArenaTeam($teams, $size) {
+    if(!is_array($teams)) {
+        return null;
+    }
+    foreach($teams as $team) {
+        if(is_array($team) && isset($team['data'])
+                && is_array($team['data'])
+                && ArmoryHtmlCharVal($team['data'], 'size')
+                    === (string)$size) {
+            return $team;
+        }
+    }
+    return null;
+}
+
+/**
+ * One arena badge (sheet.xsl singleArenaBadge): size, rating
+ * and the rank badge image, or the faded no-team block. Rank
+ * thresholds and the standing text (rank 1-1000 only) follow
+ * the XSL comparisons exactly; rank 0 or missing shows the
+ * parchment badge with no standing, as on the XML path.
+ */
+function ArmoryHtmlSheetArenaBadge($lang, $teams, $size) {
+    $label = $size . ArmoryHtmlStr($lang, 'arenaReport', 'versus')
+        . $size;
+    $team = ArmoryHtmlSheetArenaTeam($teams, $size);
+    if(!$team) {
+        return '<div class="arena-team-faded">' . "\n"
+            . '<h4>' . ArmoryHtmlEsc($label) . '</h4>' . "\n"
+            . '<em><span>'
+            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'unsorted',
+                'armory.labels.noteam'))
+            . '</span></em>' . "\n" . '</div>' . "\n";
+    }
+    $data = $team['data'];
+    $rank = ArmoryHtmlCharVal($data, 'ranking');
+    $rankNum = is_numeric($rank) ? (float)$rank : null;
+    if($rankNum !== null && $rankNum > 500) {
+        $badge = array('arena-5.jpg',
+            'badge-border-pvp-bronze.gif');
+    }
+    elseif($rankNum !== null && $rankNum > 100) {
+        $badge = array('arena-4.jpg',
+            'badge-border-pvp-bronze-large.gif');
+    }
+    elseif($rankNum !== null && $rankNum > 10) {
+        $badge = array('arena-3.jpg',
+            'badge-border-pvp-silver.gif');
+    }
+    elseif($rankNum !== null && $rankNum > 1) {
+        $badge = array('arena-2.jpg',
+            'badge-border-pvp-gold.gif');
+    }
+    elseif($rankNum !== null && $rankNum == 1) {
+        $badge = array('arena-1.jpg',
+            'badge-border-pvp-gold-large.gif');
+    }
+    else {
+        $badge = array('arena-6.jpg',
+            'badge-border-pvp-parchment.gif');
+    }
+    $standing = '';
+    if($rankNum !== null && $rankNum != 0 && $rankNum <= 1000) {
+        $standing = '<div class="teamstanding-noflash" '
+            . 'style="text-align:center;">'
+            . ArmoryHtmlEsc($rank)
+            . ArmoryHtmlEsc(ArmoryHtmlSheetPositionSuffix($lang,
+                $rank))
+            . '</div>';
+    }
+    return '<div class="arenacontainer">' . "\n"
+        . '<h4>' . ArmoryHtmlEsc($label) . '</h4>' . "\n"
+        . '<em><span>'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'unsorted',
+            'armory.labels.ratingcolon'))
+        . ArmoryHtmlEsc(ArmoryHtmlCharVal($data, 'rating'))
+        . '</span></em>' . "\n"
+        . '<div class="icon" onclick="window.location='
+        . '\'team-info.xml?'
+        . ArmoryHtmlEsc(ArmoryHtmlCharVal($data, 'teamUrl'))
+        . '\'" style="background-image: '
+        . 'url(\'images/icons/badges/arena/' . $badge[0]
+        . '\'); cursor: pointer;">' . "\n"
+        . '<img src="images/' . $badge[1] . '" border="0" />'
+        . "\n"
+        . '<div class="rank-num" id="arenarank2_' . $size . '">'
+        . $standing . '</div>' . "\n"
+        . '</div>' . "\n" . '</div>' . "\n";
+}
+
+/**
+ * Arena/PvP bonus-stats block (migration step 7): the
+ * bonus-stats deco-frame with pvpAndArenaInfo -- arena
+ * header, 2v2/3v3/5v5 badges and the personal-rating list --
+ * shown only when the character has at least one arena team,
+ * as sheet.xsl tested count(arenaTeam) > 0. A character with
+ * no team gets no block at all.
+ */
+function ArmoryHtmlSheetBonusStats($lang, $header, $teams) {
+    $hasTeam = false;
+    if(is_array($teams)) {
+        foreach($teams as $team) {
+            if(is_array($team) && isset($team['data'])
+                    && is_array($team['data'])) {
+                $hasTeam = true;
+                break;
+            }
+        }
+    }
+    if(!$hasTeam) {
+        return '';
+    }
+    $html = '<div class="bonus-stats">' . "\n"
+        . '<table class="deco-frame">' . "\n"
+        . '<thead><tr><td class="sl"></td><td class="ct st"></td>'
+        . '<td class="sr"></td></tr></thead>' . "\n"
+        . '<tbody><tr>' . "\n"
+        . '<td class="sl"><b><em class="port"></em></b></td>' . "\n"
+        . '<td class="ct">' . "\n"
+        . '<div class="arena-ranking">' . "\n"
+        . '<h2>'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'unsorted',
+            'armory.labels.header.arena'))
+        . '</h2>' . "\n" . '</div>' . "\n"
+        . '<ul class="badges-pvp">' . "\n";
+    foreach(array(2, 3, 5) as $size) {
+        $html .= '<li>'
+            . ArmoryHtmlSheetArenaBadge($lang, $teams, $size)
+            . '</li>' . "\n";
+    }
+    $html .= '</ul>' . "\n"
+        . '<ul class="badges-pvp personalrating">' . "\n";
+    foreach(array(2, 3, 5) as $size) {
+        $html .= '<li><div><em><span>' . "\n";
+        $team = ArmoryHtmlSheetArenaTeam($teams, $size);
+        if($team) {
+            $contribution = '';
+            if(isset($team['members'])
+                    && is_array($team['members'])) {
+                foreach($team['members'] as $member) {
+                    if(ArmoryHtmlCharVal($member, 'name')
+                            === ArmoryHtmlCharVal($header,
+                                'name')) {
+                        $contribution = ArmoryHtmlCharVal($member,
+                            'contribution');
+                        break;
+                    }
+                }
+            }
+            $html .= '<b>'
+                . ArmoryHtmlEsc(ArmoryHtmlCharVal($team['data'],
+                    'name'))
+                . '</b><br />' . "\n"
+                . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'unsorted',
+                    'armory.labels.personalratingcolon'))
+                . ArmoryHtmlEsc($contribution) . '<br />' . "\n";
+        }
+        $html .= '</span></em></div></li>' . "\n";
+    }
+    return $html . '</ul>' . "\n"
+        . '</td>' . "\n"
+        . '<td class="sr"><b><em class="star"></em></b></td>' . "\n"
+        . '</tr></tbody>' . "\n"
+        . '<tfoot><tr><td class="sl"></td>'
+        . '<td class="ct sb" align="center"></td>'
+        . '<td class="sr"></td></tr></tfoot>' . "\n"
+        . '</table>' . "\n" . '</div>' . "\n"
+        . '<div class="clear"></div>' . "\n"
+        . '<br /><br />' . "\n";
 }
 
 /** Raw stat value from the sheet stats array, '' when absent. */

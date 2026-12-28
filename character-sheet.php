@@ -63,9 +63,10 @@ if(!$isCharacter) {
     ArmoryHtmlShowSheetErrorPage();
 }
 if(isset($_GET['sheetHtml'])) {
-    // HTML migration, steps 2-6 for the sheet: opt-in preview of
+    // HTML migration, steps 2-7 for the sheet: opt-in preview of
     // the character tabs/header, paperdoll/3D, gear list table,
-    // stats column and right column
+    // stats column, right column, arena/PvP bonus-stats block
+    // and top script variables
     // rendered as HTML
     // (same markup sheet.xsl produced), so it can be compared with
     // the normal page logged
