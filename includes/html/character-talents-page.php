@@ -16,8 +16,10 @@
  * The entry page never emitted pet talents, so the pet branch of
  * talents.xsl was dead and is not reproduced. talent-page.xsl also
  * tried to add _js/tools/talent-calc.js to the head through a
- * misspelled <xsl-template> element, which never took effect; that
- * is kept as-is.
+ * misspelled <xsl-template> element, which never took effect, so
+ * TalentCalculator was undefined and the talent tooltips/points
+ * never initialized; the script is loaded explicitly below, the
+ * same way talent-calc-page.php does it.
  */
 
 if(!defined('__ARMORY__')) {
@@ -351,7 +353,9 @@ function ArmoryHtmlTalentsCalc($lang, $classId, $talStr) {
             $b->getAttribute('order'));
     });
 
-    $html = '<script type="text/javascript">' . "\n"
+    $html = '<script type="text/javascript" '
+        . 'src="_js/tools/talent-calc.js"></script>' . "\n"
+        . '<script type="text/javascript">' . "\n"
         . 'var talentData_sdfkte75 = [' . "\n";
     $treeParts = array();
     foreach($trees as $tree) {
