@@ -415,14 +415,14 @@ function ArmoryHtmlCalendarContent($lang, $tabUrl, $header) {
 				<div>
 					<div id="calendar-detail" class="calendar-detail" style="display:none">
 						<div class="reldiv">
-							<div class="calendar-detail-bg"/>
+							<div class="calendar-detail-bg"></div>
 							<div class="calendar-detail-head">
 								<a class="calendar-report" href="javascript:void(0)" onclick="calendar.eventAction('spam')">title="<?php echo ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'calendar', 'spam')); ?>" </a>
 								<div class="close">
 									<table>
 										<tr>
 											<td>
-												<a class="bluebutton" href="javascript:void(0)" onclick="calendar.hideDetail()"><div class="bluebutton-a"></div><div class="bluebutton-x"/><div class="bluebutton-c"/></a>
+												<a class="bluebutton" href="javascript:void(0)" onclick="calendar.hideDetail()"><div class="bluebutton-a"></div><div class="bluebutton-x"></div><div class="bluebutton-c"></div></a>
 											</td>
 										</tr>
 									</table>
@@ -542,7 +542,7 @@ function ArmoryHtmlCalendarContent($lang, $tabUrl, $header) {
 							<div class="calendar-detail-simple-bg"></div>
 							<div class="calendar-detail-simple-head">
 								<div class="close">
-									<table><tr><td><a class="bluebutton" href="javascript:void(0)" onclick="calendar.hideDetail()"><div class="bluebutton-a"></div><div class="bluebutton-x"/><div class="bluebutton-c"/></a></td></tr></table>
+									<table><tr><td><a class="bluebutton" href="javascript:void(0)" onclick="calendar.hideDetail()"><div class="bluebutton-a"></div><div class="bluebutton-x"></div><div class="bluebutton-c"></div></a></td></tr></table>
 								</div>
 								<div class="title-container">
 									<span class="title"></span>
@@ -563,7 +563,7 @@ function ArmoryHtmlCalendarContent($lang, $tabUrl, $header) {
 							<div class="calendar-detail-mini-bg"></div>
 							<div class="calendar-detail-simple-head">
 								<div class="close">
-									<table><tr><td><a class="bluebutton" href="javascript:void(0)" onclick="calendar.hideConfirmation()"><div class="bluebutton-a"></div><div class="bluebutton-x"/><div class="bluebutton-c"/></a></td></tr></table>
+									<table><tr><td><a class="bluebutton" href="javascript:void(0)" onclick="calendar.hideConfirmation()"><div class="bluebutton-a"></div><div class="bluebutton-x"></div><div class="bluebutton-c"></div></a></td></tr></table>
 								</div>
 								<div class="title-container">
 									<span class="title"><?php echo ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'calendar', 'spam')); ?></span>
@@ -586,7 +586,7 @@ function ArmoryHtmlCalendarContent($lang, $tabUrl, $header) {
 							<div class="calendar-day-events-select-bg"></div>
 							<div class="calendar-day-events-select-head">
 								<div class="close">
-									<a class="bluebutton" href="javascript:void(0)" onclick="calendar.hideDayEventsSelect()"><div class="bluebutton-a"></div><div class="bluebutton-x"/><div class="bluebutton-c"/></a>
+									<a class="bluebutton" href="javascript:void(0)" onclick="calendar.hideDayEventsSelect()"><div class="bluebutton-a"></div><div class="bluebutton-x"></div><div class="bluebutton-c"></div></a>
 								</div>
 								<div class="title-container">
 									<span class="title"><?php echo ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'calendar', 'eventList')); ?></span>
@@ -614,7 +614,8 @@ function ArmoryHtmlCalendarContent($lang, $tabUrl, $header) {
 									<div class="calendar-box-gradient"></div>
 									<div class="day-hasinvite"></div>
 									<div class="day-deco-event"></div>
-									<div class="calendar-box-today"/>
+									<?php /* Explicit closing tag: served as text/html, a self-closing div stays open and swallows day-date/day-content into this display:none box. */ ?>
+								<div class="calendar-box-today"></div>
 									<div class="calendar-box-hover"></div>
 									<div class="calendar-box-selected"></div>
 									<div class="day-date hasshadow"></div>

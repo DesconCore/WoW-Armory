@@ -425,11 +425,11 @@ function ArmoryHtmlCharUnavailable($lang) {
         . '<div class="related-links">' . "\n"
         . '<table>' . "\n"
         . '<tr>' . "\n"
-        . '<td class="s-top-left" />' . "\n"
-        . '<td class="s-top" />' . "\n"
-        . '<td class="s-top-right" />' . "\n"
+        . '<td class="s-top-left"></td>' . "\n"
+        . '<td class="s-top"></td>' . "\n"
+        . '<td class="s-top-right"></td>' . "\n"
         . '</tr>' . "\n" . '<tr>' . "\n"
-        . '<td class="s-left"><div class="shim stable" /></td>' . "\n"
+        . '<td class="s-left"><div class="shim stable"></div></td>' . "\n"
         . '<td class="s-bg" style="padding: 20px;">' . "\n"
         . '<div style="width: 100%; text-align: left; font-size:12px;">'
         . "\n"
@@ -441,11 +441,11 @@ function ArmoryHtmlCharUnavailable($lang) {
             'armory.character.refresh'))
         . "\n" . '</div>' . "\n"
         . '</td>' . "\n"
-        . '<td class="s-right"><div class="shim stable" /></td>' . "\n"
+        . '<td class="s-right"><div class="shim stable"></div></td>' . "\n"
         . '</tr>' . "\n" . '<tr>' . "\n"
-        . '<td class="s-bot-left" />' . "\n"
-        . '<td class="s-bot" />' . "\n"
-        . '<td class="s-bot-right" />' . "\n"
+        . '<td class="s-bot-left"></td>' . "\n"
+        . '<td class="s-bot"></td>' . "\n"
+        . '<td class="s-bot-right"></td>' . "\n"
         . '</tr>' . "\n" . '</table>' . "\n"
         . '<strong><a style="width: 300px;" href = "index.xml">'
         . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'unsorted',
