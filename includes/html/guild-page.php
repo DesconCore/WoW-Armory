@@ -6,7 +6,7 @@
  * Page-by-page migration away from XML/XSLT: this renders the same
  * markup _layout/guild/roster.xsl, stats.xsl, bank-contents.xsl and
  * bank-log.xsl (with header.xsl) used to produce -- same guild tabs
- * and header (including the Flash emblem markup, unchanged), same
+ * and header (guild emblem as CSS masks, no Flash), same
  * filters, tables and localized strings, inside the same interior
  * page shell -- but without building XML or running an XSLT
  * transform. The entry pages (guild-info.php and friends) keep
@@ -179,26 +179,95 @@ function ArmoryHtmlGuildTabs($lang, $subTab, $tabUrl) {
 }
 
 /**
- * Flash embed markup (template-common.xsl flash template), kept
- * as-is: the guild emblem migration is a separate step. Values go
- * into the script unescaped, exactly as the XSLT value-of did
- * (escaping the flashvars & separators would break the emblem).
+ * Guild emblem without Flash: the tabard background, border and
+ * icon are CSS masks over one sprite
+ * (images/tabard_images/emblem-sprite.png, extracted from the old
+ * Emblem_*.swf / border_0*.swf artwork), tinted with the palettes
+ * emblem_ex.swf used. The guild table stores palette indexes:
+ * background 0-51, emblem/border color 0-17, border style 1-5,
+ * emblem style 0-169 (5 has no artwork in the game either).
+ * Sprite cells are 148x160, 13 columns: emblem styles in order,
+ * then border styles 1-5 and the tabard shape on the last row.
  */
-function ArmoryHtmlGuildFlash($id, $src, $wmode, $width, $height,
-        $quality, $flashvars) {
-    return '<div id="' . ArmoryHtmlEsc($id) . '" style="display:none;"></div>' . "\n"
-        . '<script type="text/javascript">' . "\n"
-        . 'var flashId="' . $id . '";' . "\n"
-        . 'if ((Browser.safari && flashId=="flashback") || '
-        . '(Browser.linux && flashId=="flashback"))'
-        . '{//kill the searchbox flash for safari or linux' . "\n"
-        . '   document.getElementById("searchFlash").innerHTML = '
-        . '\'<div class="search-noflash"></div>\';' . "\n"
-        . '}else' . "\n"
-        . 'printFlash("' . $id . '", "' . $src . '", "' . $wmode . '", "", "", "'
-        . $width . '", "' . $height . '", "' . $quality . '", "", "'
-        . $flashvars . '", "")' . "\n"
-        . '</script>' . "\n";
+function ArmoryHtmlGuildEmblemColor($palette, $index) {
+    $index = (int)$index;
+    if($index < 0) {
+        $index = 0;
+    }
+    if($index >= count($palette)) {
+        $index = count($palette) - 1;
+    }
+    return $palette[$index];
+}
+
+function ArmoryHtmlGuildEmblemLayer($cell, $color) {
+    $col = $cell % 13;
+    $row = (int)($cell / 13);
+    // Rendered at 185x200 (the old 230x200 Flash box, tabard
+    // centered), so the 1924x2400 sprite scales by 1.25.
+    $mask = 'url(images/tabard_images/emblem-sprite.png)';
+    $pos = (-$col * 185) . 'px ' . (-$row * 200) . 'px';
+    return '<div style="position:absolute;left:22px;top:0;width:185px;'
+        . 'height:200px;background-color:' . $color . ';'
+        . '-webkit-mask-image:' . $mask . ';-webkit-mask-size:2405px 3000px;'
+        . '-webkit-mask-position:' . $pos . ';-webkit-mask-repeat:no-repeat;'
+        . 'mask-image:' . $mask . ';mask-size:2405px 3000px;'
+        . 'mask-position:' . $pos . ';mask-repeat:no-repeat;"></div>' . "\n";
+}
+
+function ArmoryHtmlGuildEmblem($emblem) {
+    $bgPalette = array(
+        'rgb(140,107,229)','rgb(198,211,211)','rgb(159,166,156)',
+        'rgb(139,145,136)','rgb(120,124,117)','rgb(31,26,15)',
+        'rgb(0,16,53)','rgb(15,66,108)','rgb(44,108,160)',
+        'rgb(68,0,121)','rgb(97,0,149)','rgb(160,30,219)',
+        'rgb(116,0,124)','rgb(162,0,173)','rgb(191,17,202)',
+        'rgb(128,8,108)','rgb(155,42,145)','rgb(195,75,188)',
+        'rgb(98,39,0)','rgb(145,85,38)','rgb(193,125,72)',
+        'rgb(111,81,0)','rgb(139,109,3)','rgb(214,177,33)',
+        'rgb(74,107,0)','rgb(122,152,4)','rgb(169,206,29)',
+        'rgb(11,110,0)','rgb(63,157,4)','rgb(96,210,30)',
+        'rgb(0,108,65)','rgb(3,154,108)','rgb(27,206,153)',
+        'rgb(0,115,112)','rgb(3,161,159)','rgb(24,209,206)',
+        'rgb(0,128,133)','rgb(0,177,183)','rgb(20,216,226)',
+        'rgb(0,113,158)','rgb(0,162,207)','rgb(20,207,239)',
+        'rgb(0,61,155)','rgb(0,110,205)','rgb(22,151,237)',
+        'rgb(0,11,133)','rgb(0,56,180)','rgb(26,105,225)',
+        'rgb(0,0,87)','rgb(76,0,171)','rgb(112,32,215)');
+    $iconPalette = array(
+        'rgb(90,163,221)','rgb(22,20,16)','rgb(176,183,177)',
+        'rgb(10,54,84)','rgb(79,10,93)','rgb(94,9,86)',
+        'rgb(94,42,9)','rgb(102,72,0)','rgb(86,102,0)',
+        'rgb(30,102,0)','rgb(0,102,54)','rgb(0,102,80)',
+        'rgb(0,102,98)','rgb(0,69,103)','rgb(0,35,103)',
+        'rgb(32,0,102)');
+    $borderPalette = array(
+        'rgb(54,124,188)','rgb(21,21,15)','rgb(176,182,176)',
+        'rgb(10,54,85)','rgb(79,8,93)','rgb(93,8,87)',
+        'rgb(93,43,8)','rgb(103,73,0)','rgb(87,103,0)',
+        'rgb(30,103,0)','rgb(0,103,55)','rgb(0,103,81)',
+        'rgb(0,103,99)','rgb(0,87,103)','rgb(0,68,103)',
+        'rgb(0,34,103)','rgb(33,0,103)');
+    $style = (int)ArmoryHtmlGuildVal($emblem, 'emblemIconStyle');
+    if($style < 0 || $style > 169) {
+        $style = 0;
+    }
+    $borderStyle = (int)ArmoryHtmlGuildVal($emblem, 'emblemBorderStyle');
+    if($borderStyle < 1 || $borderStyle > 5) {
+        $borderStyle = 1;
+    }
+    return '<div id="guild_emblem" style="position:relative;'
+        . 'width:230px;height:200px;">' . "\n"
+        . ArmoryHtmlGuildEmblemLayer(14 * 13 + 5,
+            ArmoryHtmlGuildEmblemColor($bgPalette,
+                ArmoryHtmlGuildVal($emblem, 'emblemBackground')))
+        . ArmoryHtmlGuildEmblemLayer(14 * 13 + $borderStyle - 1,
+            ArmoryHtmlGuildEmblemColor($borderPalette,
+                ArmoryHtmlGuildVal($emblem, 'emblemBorderColor')))
+        . ArmoryHtmlGuildEmblemLayer($style,
+            ArmoryHtmlGuildEmblemColor($iconPalette,
+                ArmoryHtmlGuildVal($emblem, 'emblemIconColor')))
+        . '</div>' . "\n";
 }
 
 /**
@@ -219,13 +288,6 @@ function ArmoryHtmlGuildHeader($lang, $header, $emblem) {
     // showed. Keep that: only a factionId of 0 switches the banner.
     $factionClass = (ArmoryHtmlGuildVal($header, 'factionId') === '0')
         ? 'guildbanks-faction-alliance' : 'guildbanks-faction-horde';
-    $flashvars = 'emblemstyle=' . ArmoryHtmlGuildVal($emblem, 'emblemIconStyle')
-        . '&emblemcolor=' . ArmoryHtmlGuildVal($emblem, 'emblemIconColor')
-        . '&embborderstyle=' . ArmoryHtmlGuildVal($emblem, 'emblemBorderStyle')
-        . '&embbordercolor=' . ArmoryHtmlGuildVal($emblem, 'emblemBorderColor')
-        . '&bgcolor=' . ArmoryHtmlGuildVal($emblem, 'emblemBackground')
-        . '&faction=' . ArmoryHtmlGuildVal($header, 'faction')
-        . '&imgdir=images/tabard_images/';
 
     $html = '<div class="' . $factionClass . '" style="margin-bottom: 40px;">' . "\n"
         . '<div class="profile-left">' . "\n"
@@ -246,8 +308,7 @@ function ArmoryHtmlGuildHeader($lang, $header, $emblem) {
     $html .= '</div>' . "\n"
         . '</div>' . "\n"
         . '<div style="position: absolute; margin: -10px 0 0 -10px; z-index: 10000;">' . "\n"
-        . ArmoryHtmlGuildFlash('guild_emblem', 'images/emblem_ex.swf',
-            'transparent', '230', '200', 'best', $flashvars)
+        . ArmoryHtmlGuildEmblem($emblem)
         . '</div>' . "\n"
         . '<div style="position: absolute; margin: 116px 0 0 210px;">' . "\n";
     $forumLinks = array(
