@@ -57,13 +57,14 @@ if($_GET['r'] === false || !$characters->GetRealmName()) {
     $isCharacter = false;
 }
 $tabUrl = $characters->GetUrlString();
-// Get page cache. The cache id carries an -html suffix so a page
-// cached as XML by the old XSLT version is never served as HTML.
+// Get page cache. The cache id carries an -html-prof suffix so
+// a page cached as XML by the old XSLT version, or as HTML
+// before the primary professions block, is never served.
 $cache_id = null;
 $cache_data = null;
 if($isCharacter && Armory::$armoryconfig['useCache'] == true
     && !isset($_GET['skipCache'])) {
-    $cache_id = $utils->GenerateCacheId('character-sheet-html',
+    $cache_id = $utils->GenerateCacheId('character-sheet-html-prof',
         $characters->GetName(), $characters->GetRealmName());
     if($cached_html = $utils->GetCache($cache_id)) {
         header('Content-Type: text/html; charset=UTF-8');

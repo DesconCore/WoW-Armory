@@ -497,86 +497,93 @@ function ArmoryHtmlSheetSpecLink($lang, $header, $spec, $group) {
 }
 
 /**
- * Professions / PvP block of the right column (sheet.xsl prof).
- * The XSL chose PvP info whenever character/@tournamentRealm was
- * empty, and GetHeader() never sets it, so the page always
- * shows the PvP block and the professions branch is dead; this
- * keeps that exact behaviour and only shows professions if a
- * tournamentRealm value ever appears.
+ * Personal PvP information block of the right column
+ * (sheet.xsl prof, PvP branch).
  */
-function ArmoryHtmlSheetProfessions($lang, $header, $right) {
+function ArmoryHtmlSheetPvpInfo($lang, $header, $right) {
     $html = '<div class="prof">' . "\n";
-    if(ArmoryHtmlCharVal($header, 'tournamentRealm') === '') {
-        $member = null;
-        $teams = isset($right['arenaTeams'])
-            && is_array($right['arenaTeams'])
-            ? $right['arenaTeams'] : array();
-        foreach($teams as $team) {
-            if(!isset($team['data']['size'])
-                    || (string)$team['data']['size'] !== '3'
-                    || !isset($team['members'])
-                    || !is_array($team['members'])) {
-                continue;
-            }
-            foreach($team['members'] as $candidate) {
-                if(ArmoryHtmlCharVal($candidate, 'name')
-                        === ArmoryHtmlCharVal($header, 'name')) {
-                    $member = $candidate;
-                    break 2;
-                }
+    $member = null;
+    $teams = isset($right['arenaTeams'])
+        && is_array($right['arenaTeams'])
+        ? $right['arenaTeams'] : array();
+    foreach($teams as $team) {
+        if(!isset($team['data']['size'])
+                || (string)$team['data']['size'] !== '3'
+                || !isset($team['members'])
+                || !is_array($team['members'])) {
+            continue;
+        }
+        foreach($team['members'] as $candidate) {
+            if(ArmoryHtmlCharVal($candidate, 'name')
+                    === ArmoryHtmlCharVal($header, 'name')) {
+                $member = $candidate;
+                break 2;
             }
         }
-        $na = ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'general',
-            'armory.labels.na'));
-        $html .= '<h4>'
-            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
-                'pvpinfo'))
-            . '</h4>' . "\n"
-            . '<div class="tooltipContentSpecial">' . "\n"
-            . '<div class="prof_bg">' . "\n"
-            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
-                'personalrating')) . ' ';
-        $html .= $member
-            ? ArmoryHtmlEsc(ArmoryHtmlCharVal($member,
-                'contribution'))
-            : '<span style="font-size: 11px;">' . $na . '</span>';
-        $html .= ' ' . ArmoryHtmlEsc(ArmoryHtmlStr($lang,
-                'propass', 'winrecord')) . ' ';
-        if($member) {
-            $won = (int)ArmoryHtmlCharVal($member,
-                'seasonGamesWon');
-            $played = (int)ArmoryHtmlCharVal($member,
-                'seasonGamesPlayed');
-            $html .= $won . ' - ' . ($played - $won);
-        }
-        else {
-            $html .= '<span style="color:#FFFFFF">' . $na
-                . '</span>';
-        }
-        $html .= ' <br />' . "\n"
-            . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
-                'winpercentage')) . ' ';
-        if(!$member) {
-            $html .= '<span style="color:#FFFFFF">' . $na
-                . '</span>';
-        }
-        elseif((int)ArmoryHtmlCharVal($member,
-                'seasonGamesPlayed') === 0) {
-            $html .= '0%';
-        }
-        else {
-            $html .= round((int)ArmoryHtmlCharVal($member,
-                    'seasonGamesWon')
-                / (int)ArmoryHtmlCharVal($member,
-                    'seasonGamesPlayed') * 100) . '%';
-        }
-        return $html . "\n" . '</div>' . "\n" . '</div>' . "\n"
-            . '</div>' . "\n";
     }
+    $na = ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'general',
+        'armory.labels.na'));
+    $html .= '<h4>'
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
+            'pvpinfo'))
+        . '</h4>' . "\n"
+        . '<div class="tooltipContentSpecial">' . "\n"
+        . '<div class="prof_bg">' . "\n"
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
+            'personalrating')) . ' ';
+    $html .= $member
+        ? ArmoryHtmlEsc(ArmoryHtmlCharVal($member,
+            'contribution'))
+        : '<span style="font-size: 11px;">' . $na . '</span>';
+    $html .= ' ' . ArmoryHtmlEsc(ArmoryHtmlStr($lang,
+            'propass', 'winrecord')) . ' ';
+    if($member) {
+        $won = (int)ArmoryHtmlCharVal($member,
+            'seasonGamesWon');
+        $played = (int)ArmoryHtmlCharVal($member,
+            'seasonGamesPlayed');
+        $html .= $won . ' - ' . ($played - $won);
+    }
+    else {
+        $html .= '<span style="color:#FFFFFF">' . $na
+            . '</span>';
+    }
+    $html .= ' <br />' . "\n"
+        . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'propass',
+            'winpercentage')) . ' ';
+    if(!$member) {
+        $html .= '<span style="color:#FFFFFF">' . $na
+            . '</span>';
+    }
+    elseif((int)ArmoryHtmlCharVal($member,
+            'seasonGamesPlayed') === 0) {
+        $html .= '0%';
+    }
+    else {
+        $html .= round((int)ArmoryHtmlCharVal($member,
+                'seasonGamesWon')
+            / (int)ArmoryHtmlCharVal($member,
+                'seasonGamesPlayed') * 100) . '%';
+    }
+    return $html . "\n" . '</div>' . "\n" . '</div>' . "\n"
+        . '</div>' . "\n";
+}
+
+/**
+ * Primary professions block of the right column. The data
+ * already came from Characters::GetCharacterProfessions()
+ * (character_skills joined with the professions table: name,
+ * icon key and current skill value), but the old XSL only
+ * rendered it for tournament realms, which GetHeader() never
+ * sets, so it never appeared. It is now shown for every
+ * character, above the PvP block.
+ */
+function ArmoryHtmlSheetPrimaryProfessions($lang, $right) {
     $professions = isset($right['professions'])
         && is_array($right['professions'])
         ? array_values($right['professions']) : array();
-    $html .= '<h4>'
+    $html = '<div class="prof">' . "\n"
+        . '<h4>'
         . ArmoryHtmlEsc(ArmoryHtmlStr($lang, 'characterSheet',
             'armory.character.professions-primary'))
         . '</h4>' . "\n"
@@ -592,6 +599,10 @@ function ArmoryHtmlSheetProfessions($lang, $header, $right) {
             . '</div>' . "\n"
             . '<div class="prof_value">'
             . ArmoryHtmlEsc(ArmoryHtmlCharVal($profession, 'value'))
+            . (ArmoryHtmlCharVal($profession, 'max') !== ''
+                ? ' / ' . ArmoryHtmlEsc(
+                    ArmoryHtmlCharVal($profession, 'max'))
+                : '')
             . '</div>' . "\n" . '</div>' . "\n" . '</div>' . "\n";
     }
     if(count($professions) === 1) {
@@ -615,6 +626,17 @@ function ArmoryHtmlSheetProfessions($lang, $header, $right) {
             . '</div>' . "\n";
     }
     return $html . '</div>' . "\n" . '</div>' . "\n";
+}
+
+/**
+ * Professions / PvP blocks of the right column: primary
+ * professions first, then personal PvP information. Both are
+ * always shown; a character without professions shows the
+ * same "None" placeholder the dead XSL branch had.
+ */
+function ArmoryHtmlSheetProfessions($lang, $header, $right) {
+    return ArmoryHtmlSheetPrimaryProfessions($lang, $right)
+        . ArmoryHtmlSheetPvpInfo($lang, $header, $right);
 }
 
 /** One mini-feed entry in the right column (sheet.xsl feed). */
